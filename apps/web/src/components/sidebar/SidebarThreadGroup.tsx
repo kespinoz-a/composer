@@ -11,7 +11,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
   hasUnseenCompletion,
-  resolveThreadListRowStatus,
+  threadAttentionKind,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
@@ -20,6 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useState } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { NeedsResponseMark } from "./SidebarStatusDot";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { observeResize } from "~/lib/observeResize";
 import { useUiStateStore } from "../../uiStateStore";
@@ -47,6 +48,7 @@ import { projectIconTintClassName } from "../../projectIconColors";
 import {
   animateSidebarLayoutChanges,
   resolveThreadLastVisitedAt,
+  sidebarRowStatus,
   type SidebarSection,
   type ThreadGroupDestination,
 } from "../Sidebar.logic";
@@ -113,7 +115,7 @@ function resolveHeadingStatus(
       localLastVisitedAtById[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
     );
     const row = { ...thread, lastVisitedAt };
-    const status = resolveThreadListRowStatus(row);
+    const status = sidebarRowStatus(row);
     const unread = status === "ready" && hasUnseenCompletion(row);
     const rank =
       status === "ready" ? (unread ? UNREAD_DONE_RANK : undefined) : HEADING_STATUS_RANK[status];
@@ -392,12 +394,18 @@ export function SidebarThreadGroup(props: {
         onClick={props.onToggle}
         className={cn(
           // The count ends where the rows' status icons end. A touch screen shows the menu button beside it.
-          "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          "relative flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md ps-1.5 pe-2.5 any-pointer-coarse:pe-9 text-left text-sm font-medium outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           active
             ? "text-sidebar-foreground"
             : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
         )}
       >
+        {!snoozed &&
+        !settled &&
+        headingStatus &&
+        threadAttentionKind(headingStatus.status) === "attention" ? (
+          <NeedsResponseMark />
+        ) : null}
         <ChevronDownIcon
           className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
         />

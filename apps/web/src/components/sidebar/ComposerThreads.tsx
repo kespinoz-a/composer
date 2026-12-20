@@ -209,7 +209,7 @@ export function ComposerIssueHeading({
         data-sidebar-row={group.id}
         aria-expanded={!group.collapsed}
         aria-description={issue?.title}
-        className="col-start-1 row-start-1 flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-sm font-normal text-sidebar-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-current"
+        className="relative col-start-1 row-start-1 flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-sm font-normal text-sidebar-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-current"
         onClick={() => toggle(group.id)}
       >
         <ChevronDownIcon className={cn("size-3.5 shrink-0", group.collapsed && "-rotate-90")} />

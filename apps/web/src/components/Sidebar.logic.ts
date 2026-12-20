@@ -9,6 +9,8 @@ import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-lis
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
+  resolveThreadListRowStatus,
+  type ThreadListRowStatusInput,
   type ThreadListStatusInput,
   waitsOnlyOnUserAction,
 } from "@t3tools/client-runtime/state/thread-status";
@@ -1265,6 +1267,28 @@ export function resolveWorkingStartedAt(
   return resolveThreadWorkingStartedAt(thread);
 }
 
+function hasPlanReadyForReview(thread: ThreadStatusInput) {
+  return (
+    thread.interactionMode === "plan" &&
+    thread.hasActionableProposedPlan &&
+    !thread.remoteWorking &&
+    thread.runtime?.status !== "running" &&
+    thread.latestRun?.status === "completed" &&
+    isLatestRunSettled(thread.latestRun, thread.runtime) &&
+    !backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])
+  );
+}
+
+export function sidebarRowStatus(
+  thread: ThreadListRowStatusInput &
+    Pick<SidebarThreadSummary, "interactionMode" | "hasActionableProposedPlan">,
+) {
+  const status = resolveThreadListRowStatus(thread);
+  return (status === "ready" || status === "waiting") && hasPlanReadyForReview(thread)
+    ? "action"
+    : status;
+}
+
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
 }): ThreadStatusPill | null {
@@ -1358,12 +1382,7 @@ export function resolveThreadStatusPill(input: {
 
   if (backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])) return waiting;
 
-  const hasPlanReadyPrompt =
-    !thread.hasPendingUserInput &&
-    thread.interactionMode === "plan" &&
-    isLatestRunSettled(thread.latestRun, thread.runtime) &&
-    thread.hasActionableProposedPlan;
-  if (hasPlanReadyPrompt) {
+  if (hasPlanReadyForReview(thread)) {
     return {
       label: msg("Plan Ready"),
       colorClass: "text-violet-600 dark:text-violet-300/90",

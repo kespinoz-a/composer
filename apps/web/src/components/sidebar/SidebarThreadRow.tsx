@@ -110,7 +110,6 @@ import {
 } from "../Icons";
 import {
   hasUnseenCompletion,
-  resolveThreadListRowStatus,
   shouldRecedeThreadListRow,
   threadAttentionKind,
   type ThreadListStatus,
@@ -118,6 +117,7 @@ import {
 import {
   animateSidebarLayoutChanges,
   resolveSidebarRowAccessibility,
+  sidebarRowStatus,
   type SidebarDropVerb,
   type SidebarSection,
   resolveThreadLastVisitedAt,
@@ -155,7 +155,7 @@ import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../provi
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { InlineButton } from "../ui/button";
 import { ComposerIssueButton } from "./ComposerThreads";
-import { AttentionDot } from "./SidebarStatusDot";
+import { FailureDot, NeedsResponseMark } from "./SidebarStatusDot";
 import { ThreadCharacter } from "../ThreadCharacter";
 import { Kbd } from "../ui/kbd";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
@@ -827,7 +827,7 @@ export function resolveSidebarThreadStatus(
   gt: ReturnType<typeof useGT>,
 ) {
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
-  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+  const status = sidebarRowStatus({ ...thread, lastVisitedAt });
   const wokeAtDate = wokeAt === null ? null : parseTimestampDate(wokeAt);
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
   const isWoke =
@@ -1327,7 +1327,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       onDismissWoke={handleDismissWoke}
     />
   ) : null;
-  const leadingStatus = fixedActions && attention ? <AttentionDot kind={attention} /> : null;
+  const needsResponse = variantAction === "settle" && attention === "attention";
+  const leadingStatus = needsResponse ? (
+    <NeedsResponseMark />
+  ) : fixedActions && attention === "failed" ? (
+    <FailureDot />
+  ) : null;
   const trailingSnooze =
     fixedActions && snoozeButton ? (
       <span
@@ -1441,7 +1446,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className={cn(
         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
-        "font-normal",
+        needsResponse ? "font-semibold" : "font-normal",
         compact && "text-xs leading-5",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
@@ -2449,10 +2454,19 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   const thread =
     useQuietThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ??
     props.thread;
-  const status = resolveThreadListRowStatus(thread);
+  const gt = useGT();
+  const status = sidebarRowStatus(thread);
+  const needsResponse = !props.isSettled && threadAttentionKind(status) === "attention";
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: null,
+    statusLabel: needsResponse
+      ? (resolveThreadStatusPresentation(gt, {
+          status,
+          goal: false,
+          woke: false,
+          unread: false,
+        })?.label ?? null)
+      : null,
     projectDisplayName: props.projectDisplayName,
     isActive: props.isRouteActive,
   });
@@ -2576,7 +2590,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               );
             }}
             className={cn(
-              "group/sidebar-row flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none",
+              "group/sidebar-row relative flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none",
               props.isHighlighted || props.isRouteActive
                 ? "bg-sidebar-row-active text-sidebar-foreground"
                 : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
@@ -2592,6 +2606,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2.5">
+            {needsResponse ? <NeedsResponseMark /> : null}
             <ThreadCharacter
               thread={threadRef}
               working={status === "working" || status === "preparing"}
@@ -2600,7 +2615,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
               className={cn(
                 "min-w-0 flex-1 truncate",
-                "font-normal text-xs leading-5",
+                "text-xs leading-5",
+                needsResponse ? "font-semibold" : "font-normal",
                 isRegeneratingTitle
                   ? "relative text-muted-foreground"
                   : props.isSettled && !props.isHighlighted && !props.isRouteActive
