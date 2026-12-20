@@ -696,68 +696,60 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @keyframes character-hop {
   0%,
-  55%,
   100% {
-    transform: none;
+    transform: translateY(6%) scale(1.08, 0.88);
   }
-  10% {
-    transform: translateY(3%) scale(1.08, 0.88);
+  28% {
+    transform: translateY(-20%) rotate(7deg) scale(0.96, 1.05);
   }
-  26% {
-    transform: translateY(-14%) scale(0.96, 1.06) rotate(5deg);
+  53% {
+    transform: translateY(5%) scale(1.05, 0.92);
   }
-  40% {
-    transform: translateY(2%) scale(1.06, 0.92);
+  76% {
+    transform: translateY(-9%) rotate(-5deg);
   }
 }
 
 @keyframes character-sway {
   0%,
-  76%,
   100% {
-    transform: none;
+    transform: rotate(-15deg);
   }
-  20% {
-    transform: rotate(-12deg);
+  25%,
+  75% {
+    transform: translateY(-10%);
   }
-  46% {
-    transform: rotate(11deg);
-  }
-  64% {
-    transform: rotate(-4deg);
+  50% {
+    transform: rotate(15deg);
   }
 }
 
 @keyframes character-float {
   0%,
   100% {
-    transform: translateY(3%) rotate(-6deg);
+    transform: translateY(7%) rotate(-8deg);
   }
   50% {
-    transform: translateY(-11%) rotate(6deg);
+    transform: translateY(-16%) rotate(8deg);
   }
 }
 
 @keyframes character-rock {
   0%,
-  68%,
   100% {
-    transform: none;
+    transform: rotate(-16deg) scale(0.95);
   }
-  17% {
-    transform: rotate(-14deg) scale(0.92);
-  }
-  40% {
-    transform: rotate(18deg) scale(1.05);
-  }
-  55% {
-    transform: rotate(-5deg);
+  50% {
+    transform: translateY(-11%) rotate(18deg) scale(1.06);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-working-motion] {
-    animation: 1.6s ease-in-out infinite;
+    /* The production minifier collapses a shorthand without a name to "none". */
+    animation-duration: 1.35s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
     animation-play-state: var(--visible-animation-state, paused);
     will-change: var(--visible-animation-will-change, auto);
   }
@@ -774,7 +766,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   [data-working-motion="float"] {
     animation-name: character-float;
-    animation-duration: 2s;
+    animation-duration: 1.6s;
   }
 
   [data-working-motion="rock"] {

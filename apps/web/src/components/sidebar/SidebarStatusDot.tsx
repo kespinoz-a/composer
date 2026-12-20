@@ -27,7 +27,7 @@ export function NeedsResponseMark() {
     <span
       aria-hidden
       data-attention="attention"
-      className="pointer-events-none absolute start-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-warning forced-colors:bg-current"
+      className="pointer-events-none absolute end-0 top-1/2 z-10 h-5 w-[3px] -translate-y-1/2 rounded-full bg-warning forced-colors:bg-current"
     />
   );
 }

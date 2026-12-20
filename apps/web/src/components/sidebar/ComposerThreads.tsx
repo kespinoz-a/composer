@@ -203,7 +203,7 @@ export function ComposerIssueHeading({
   const shared = group.issue;
   const issue = shared && linearIssues(thread).find((link) => threadIssueKeysEqual(link, shared));
   return (
-    <li className="mt-1 grid list-none items-center">
+    <li className="mt-1 grid list-none items-center has-[[data-attention=attention]]:[&>button]:font-semibold">
       <button
         type="button"
         data-sidebar-row={group.id}

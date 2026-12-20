@@ -1,7 +1,7 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
+import { asLaunchingThread, isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
@@ -1314,9 +1314,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const compact = props.layout === DEFAULT_SIDEBAR_ROW_LAYOUT;
   const fixedActions = compact && variantAction === "settle";
-  const working = status === "working" || status === "preparing";
-  const character = compact ? <ThreadCharacter thread={threadRef} working={working} /> : null;
   const attention = threadAttentionKind(status);
+  // The Working shelf includes agents waiting on background work and other threads.
+  const working = attention === null && isThreadWorking(thread);
+  const character = compact ? <ThreadCharacter thread={threadRef} working={working} /> : null;
   const snoozeButton = showSnoozeButton ? (
     <SnoozeMenuButton
       open={snoozeMenuOpen}
@@ -1328,11 +1329,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     />
   ) : null;
   const needsResponse = variantAction === "settle" && attention === "attention";
-  const leadingStatus = needsResponse ? (
-    <NeedsResponseMark />
-  ) : fixedActions && attention === "failed" ? (
-    <FailureDot />
-  ) : null;
+  const failure = fixedActions && attention === "failed" ? <FailureDot /> : null;
   const trailingSnooze =
     fixedActions && snoozeButton ? (
       <span
@@ -2037,6 +2034,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             />
           }
         >
+          {needsResponse ? <NeedsResponseMark /> : null}
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
             {compact || inFolder ? null : (
@@ -2058,7 +2056,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {outline && !compact ? projectFavicon : null}
             {character}
-            {leadingStatus}
+            {failure}
             {draftIndicator}
             {title}
             {compact ? null : outline ? (
@@ -2259,6 +2257,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
+        {needsResponse ? <NeedsResponseMark /> : null}
         {/* Set through a class, not an inline height: without app CSS (browser tests), the
             unstyled contents would overflow a fixed height onto the next card. */}
         <div
@@ -2274,7 +2273,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               "flex min-w-0 gap-1.5",
               compact && "gap-0",
               compact
-                ? "min-h-5 items-start"
+                ? "min-h-5 items-center"
                 : titleWraps && titleLine === "top"
                   ? "h-10 items-start"
                   : "h-5 items-center",
@@ -2290,7 +2289,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               )}
             >
               {character}
-              {leadingStatus}
+              {failure}
               {draftIndicator}
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
               {/* Left of the status slot, the pin would slide when hover swaps the
@@ -2370,9 +2369,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                             onClick={handleSettleClick}
                             onPointerDown={handleActionPointerDown}
                             className={cn(
-                              "-mr-1 inline-flex cursor-pointer items-center gap-1 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:text-foreground",
-                              fixedActions &&
-                                "min-w-7 justify-center font-normal text-sidebar-foreground/65 hover:bg-foreground/8",
+                              "-me-1 inline-flex w-7 cursor-pointer items-center justify-center rounded-md bg-transparent text-muted-foreground hover:text-foreground",
+                              fixedActions && "text-sidebar-foreground/65 hover:bg-foreground/8",
                             )}
                           />
                         }
@@ -2383,11 +2381,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         }
                       >
                         <CheckIcon className="size-3.5" />
-                        <span
-                          className={fixedActions ? "hidden @min-[20rem]/row:inline" : undefined}
-                        >
-                          <T>Settle</T>
-                        </span>
                       </SharedTooltipTrigger>
                     ) : null}
                   </span>
@@ -2456,7 +2449,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     props.thread;
   const gt = useGT();
   const status = sidebarRowStatus(thread);
-  const needsResponse = !props.isSettled && threadAttentionKind(status) === "attention";
+  const attention = threadAttentionKind(status);
+  const needsResponse = !props.isSettled && attention === "attention";
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: needsResponse
@@ -2609,7 +2603,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             {needsResponse ? <NeedsResponseMark /> : null}
             <ThreadCharacter
               thread={threadRef}
-              working={status === "working" || status === "preparing"}
+              working={attention === null && isThreadWorking(thread)}
             />
             <span
               ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}

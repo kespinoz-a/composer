@@ -320,6 +320,11 @@ export function SidebarThreadGroup(props: {
   const headingStatus = localLastVisitedAtById
     ? resolveHeadingStatus(members, localLastVisitedAtById)
     : null;
+  const needsResponse =
+    !snoozed &&
+    !settled &&
+    headingStatus &&
+    threadAttentionKind(headingStatus.status) === "attention";
   const status = headingStatus
     ? resolveThreadStatusPresentation(gt, { ...headingStatus, woke: false })
     : null;
@@ -400,12 +405,7 @@ export function SidebarThreadGroup(props: {
             : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
         )}
       >
-        {!snoozed &&
-        !settled &&
-        headingStatus &&
-        threadAttentionKind(headingStatus.status) === "attention" ? (
-          <NeedsResponseMark />
-        ) : null}
+        {needsResponse ? <NeedsResponseMark /> : null}
         <ChevronDownIcon
           className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
         />
@@ -419,7 +419,7 @@ export function SidebarThreadGroup(props: {
                   setCutOffName(name.scrollWidth > name.clientWidth ? group.name : null),
                 );
               }}
-              className="min-w-0 flex-1 truncate"
+              className={cn("min-w-0 flex-1 truncate", needsResponse && "font-semibold")}
               dir={textDirection(group.name)}
             />
           }
