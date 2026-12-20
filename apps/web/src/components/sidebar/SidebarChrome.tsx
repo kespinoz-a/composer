@@ -30,6 +30,7 @@ import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
+import { ComposerBuildButton } from "./ComposerBuildButton";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
@@ -74,6 +75,11 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
             {pillLabel}
           </Badge>
         </div>
+      ) : null}
+      {isElectron &&
+      import.meta.env.VITE_COMPOSER_BUILD &&
+      window.desktopBridge?.getClientPlatform() === "darwin" ? (
+        <ComposerBuildButton artwork={backdropVariant !== null} />
       ) : null}
     </div>
   );

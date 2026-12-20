@@ -25,6 +25,20 @@ vp run composer update
 
 This fast-forwards to the latest published Composer commit, installs the locked dependencies and replaces the local app. It stops if your branch has diverged. A local build uses this command for updates. Signed release builds use the Composer release feed on GitHub.
 
+### One-click frontend updates on macOS
+
+For a custom frontend, start from a clean checkout of the published branch you trust. Use an HTTPS GitHub origin, Git and npm. The first build installs its own tools.
+
+```sh
+bash scripts/composer.sh frontend
+```
+
+In **View → Use Custom Frontend…**, select `~/Library/Application Support/Composer Frontends/Current` and choose **Trust and Use**. This gives builds from that branch access to Composer, including conversations and command execution.
+
+Click **Update build** in the sidebar header to fetch that branch on the Mac, build the new frontend and reload the window. The button leaves your checkout alone and skips an unchanged revision. It stops if the branch has diverged or the pinned T3 release has changed. Use the desktop update procedure above for a new T3 release.
+
+The same folder contains `Previous` for rollback after an update and `Updater/update.log` for diagnostics. If the first build fails after setup, retry with `bash "$HOME/Library/Application Support/Composer Frontends/Updater/update.sh"`. You can return to the bundled frontend from the View menu.
+
 ## Updating the fork
 
 `composer` is our default branch. `main` is the original fork point. The [release record](../../.composer-upstream) pins a stable T3 tag and its commit. Use [GitHub CLI](https://cli.github.com/) to check for new releases.
