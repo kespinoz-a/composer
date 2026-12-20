@@ -694,23 +694,91 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   will-change: var(--visible-animation-will-change, auto);
 }
 
-@keyframes composer-working-pulse {
+@keyframes character-hop {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translateY(3%) scale(1.08, 0.88);
+  }
+  26% {
+    transform: translateY(-14%) scale(0.96, 1.06) rotate(5deg);
+  }
+  40% {
+    transform: translateY(2%) scale(1.06, 0.92);
+  }
+}
+
+@keyframes character-sway {
+  0%,
+  76%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: rotate(-12deg);
+  }
+  46% {
+    transform: rotate(11deg);
+  }
+  64% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes character-float {
   0%,
   100% {
-    opacity: 1;
-    transform: scale(1.14);
+    transform: translateY(3%) rotate(-6deg);
   }
-  55%,
-  75% {
-    opacity: 0.23;
-    transform: scale(0.86);
+  50% {
+    transform: translateY(-11%) rotate(6deg);
+  }
+}
+
+@keyframes character-rock {
+  0%,
+  68%,
+  100% {
+    transform: none;
+  }
+  17% {
+    transform: rotate(-14deg) scale(0.92);
+  }
+  40% {
+    transform: rotate(18deg) scale(1.05);
+  }
+  55% {
+    transform: rotate(-5deg);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .composer-working-dots > span {
-    animation: composer-working-pulse 1200ms ease-in-out infinite;
+  [data-working-motion] {
+    animation: 1.6s ease-in-out infinite;
     animation-play-state: var(--visible-animation-state, paused);
+    will-change: var(--visible-animation-will-change, auto);
+  }
+
+  [data-working-motion="hop"] {
+    animation-name: character-hop;
+    transform-origin: 50% 75%;
+  }
+
+  [data-working-motion="sway"] {
+    animation-name: character-sway;
+    transform-origin: 50% 90%;
+  }
+
+  [data-working-motion="float"] {
+    animation-name: character-float;
+    animation-duration: 2s;
+  }
+
+  [data-working-motion="rock"] {
+    animation-name: character-rock;
   }
 }
 

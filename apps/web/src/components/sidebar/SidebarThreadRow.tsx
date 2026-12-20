@@ -156,7 +156,7 @@ import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { InlineButton } from "../ui/button";
 import { ComposerIssueButton } from "./ComposerThreads";
 import { AttentionDot } from "./SidebarStatusDot";
-import { ThreadCharacter } from "./ThreadCharacter";
+import { ThreadCharacter } from "../ThreadCharacter";
 import { Kbd } from "../ui/kbd";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -242,25 +242,6 @@ export function JumpHintBadge(props: { label: string }) {
 // does not shift under the pointer when the hint is narrower (⌘N on macOS).
 export const JUMP_HINT_SLOT_CLASS_NAME =
   "grid justify-items-end [&>*]:col-start-1 [&>*]:row-start-1 [&>:not([data-jump-hint])]:invisible";
-
-function WorkingDots() {
-  return (
-    <span
-      aria-hidden
-      ref={observeVisibleAnimation}
-      className="composer-working-dots grid grid-cols-3 gap-0.5 text-sidebar-foreground"
-    >
-      {/* Each column lights from the bottom up, with a slight stagger across the square. */}
-      {[440, 520, 600, 220, 300, 380, 0, 80, 160].map((delay) => (
-        <span
-          key={delay}
-          className="size-0.75 rounded-full bg-current"
-          style={{ animationDelay: `${delay - 1200}ms` }}
-        />
-      ))}
-    </span>
-  );
-}
 
 function WorkingDuration(props: { environmentId: EnvironmentId; startedAt: string | null }) {
   const startedMs = props.startedAt !== null ? Date.parse(props.startedAt) : Number.NaN;
@@ -904,7 +885,6 @@ export function ThreadTopStatusLabel(props: {
 
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
-  characterIndex?: number | undefined;
   // "folder" is a one-line row inside a boring sidebar project folder;
   // "folder-multiline" adds the card's top and bottom line items under it.
   // "outline" is a row under a thread group.
@@ -1333,12 +1313,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   };
 
   const compact = props.layout === DEFAULT_SIDEBAR_ROW_LAYOUT;
-  const character =
-    compact && props.characterIndex !== undefined ? (
-      <ThreadCharacter index={props.characterIndex} />
-    ) : null;
   const fixedActions = compact && variantAction === "settle";
   const working = status === "working" || status === "preparing";
+  const character = compact ? <ThreadCharacter thread={threadRef} working={working} /> : null;
   const attention = threadAttentionKind(status);
   const snoozeButton = showSnoozeButton ? (
     <SnoozeMenuButton
@@ -1350,27 +1327,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       onDismissWoke={handleDismissWoke}
     />
   ) : null;
-  // Only pointing directly at Snooze swaps out an indicator. The title and ticket stay put.
-  const leadingStatus = fixedActions ? (
-    <span className="relative -mx-1 flex h-5 w-6 shrink-0 items-center justify-center">
-      {snoozeButton ? (
-        <span
-          className={cn(
-            "peer/snooze absolute inset-x-0 -inset-y-1 flex items-stretch justify-center rounded-md opacity-0 has-[:focus-visible]:opacity-100",
-            working || attention ? "hover:opacity-100" : "group-any-hover/sidebar-row:opacity-100",
-            snoozeMenuOpen && "opacity-100",
-          )}
-        >
-          {snoozeButton}
-        </span>
-      ) : null}
-      {(working || attention) && !snoozeMenuOpen ? (
-        <span className="pointer-events-none peer-hover/snooze:invisible peer-has-[:focus-visible]/snooze:invisible">
-          {attention ? <AttentionDot kind={attention} /> : <WorkingDots />}
-        </span>
-      ) : null}
-    </span>
-  ) : null;
+  const leadingStatus = fixedActions && attention ? <AttentionDot kind={attention} /> : null;
+  const trailingSnooze =
+    fixedActions && snoozeButton ? (
+      <span
+        className={cn(
+          "flex opacity-0 has-[:focus-visible]:opacity-100 group-any-hover/sidebar-row:opacity-100",
+          snoozeMenuOpen && "opacity-100",
+        )}
+      >
+        {snoozeButton}
+      </span>
+    ) : (
+      snoozeButton
+    );
   const rowSurfaceClassName = cn(
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
@@ -2209,7 +2179,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       snoozeMenuOpen && "pointer-events-auto static opacity-100",
                     )}
                   >
-                    {fixedActions ? null : snoozeButton}
+                    {trailingSnooze}
                     {props.settlementSupported ? (
                       <SharedTooltipTrigger
                         side="right"
@@ -2384,7 +2354,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         <XIcon className="size-3.5" />
                       </SharedTooltipTrigger>
                     ) : null}
-                    {fixedActions ? null : snoozeButton}
+                    {trailingSnooze}
                     {props.settlementSupported ? (
                       <SharedTooltipTrigger
                         side="right"
@@ -2451,7 +2421,6 @@ const scrollHighlightedResultIntoView = (node: HTMLLIElement | null) => {
 export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   isSettled: boolean;
   thread: SidebarThreadSummary;
-  characterIndex?: number | undefined;
   project: EnvironmentProject | null;
   projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
   projectDisplayName: string | null;
@@ -2480,6 +2449,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   const thread =
     useQuietThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ??
     props.thread;
+  const status = resolveThreadListRowStatus(thread);
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
     statusLabel: null,
@@ -2622,9 +2592,10 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2.5">
-            {props.characterIndex !== undefined ? (
-              <ThreadCharacter index={props.characterIndex} />
-            ) : null}
+            <ThreadCharacter
+              thread={threadRef}
+              working={status === "working" || status === "preparing"}
+            />
             <span
               ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
               className={cn(

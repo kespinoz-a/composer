@@ -1,10 +1,10 @@
+import { ThreadCharacter } from "../ThreadCharacter";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
-import { MessagesSquareIcon } from "lucide-react";
 import {
   formatHostedThreadLink,
   guessThreadLinkRef,
@@ -135,7 +135,7 @@ export function MarkdownThreadLink(props: {
             aria-label={gt`Thread, ${{ title }}`}
             data-markdown-copy={formatHostedThreadLink(writtenRef, title, configuredHostedAppUrl())}
           >
-            <MessagesSquareIcon />
+            <ThreadCharacter thread={writtenRef} size="mention" />
             <ContextChipLabel>{title}</ContextChipLabel>
           </ContextChip>
         }
