@@ -139,7 +139,7 @@ export default function SketchpadPanel({
   const mac = isMacPlatform(view.navigator.platform);
   const hint = gt`Scroll to zoom. Hold Space and drag to pan. Press Enter to add the drawing to chat.`;
   const save = useEffectEvent(() => saveSketch(key, sketch));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus the canvas on drawer entry and save session drawings on tab changes and reloads.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- save session drawings on tab changes and reloads.
   useLayoutEffect(() => {
     const persist = () => save();
     view.addEventListener("pagehide", persist);
@@ -154,7 +154,9 @@ export default function SketchpadPanel({
     const base = outlineOf(contents(sketch.past).diagram, gt`Block`);
     setOutline({ initial: sketch, base, text: base.text, missing: [] });
   };
+  const refitOnExit = useRef(false);
   const exitOutline = (cancel: boolean) => {
+    refitOnExit.current = !cancel;
     if (cancel && outline) update(outline.initial);
     setOutline(null);
   };
@@ -164,8 +166,9 @@ export default function SketchpadPanel({
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fit the narrower preview and refocus the canvas after its inert attribute clears.
   useLayoutEffect(() => {
-    if (editingOutline) fitOutline();
-    else surface.current?.focus({ preventScroll: true });
+    if (editingOutline || refitOnExit.current) fitOutline();
+    refitOnExit.current = false;
+    if (!editingOutline) surface.current?.focus({ preventScroll: true });
   }, [editingOutline]);
   const editOutline = (text: string) => {
     if (!outline) return;
@@ -237,7 +240,7 @@ export default function SketchpadPanel({
           </div>
         ) : (
           <>
-            <div className="flex flex-1 flex-wrap items-center justify-center gap-0.5">
+            <div className="flex flex-1 flex-wrap items-center justify-center gap-0.5 @max-[60rem]/pad:order-1 @max-[60rem]/pad:basis-44 @max-[60rem]/pad:justify-start">
               <Tool
                 label={gt`Pen`}
                 icon={PencilLine}
@@ -277,7 +280,7 @@ export default function SketchpadPanel({
                 <Tool label={gt`Delete selection`} icon={X} onClick={tools.erase} />
               ) : null}
             </div>
-            <div className="flex items-center gap-0.5">
+            <div className="flex items-center gap-0.5 @max-[60rem]/pad:order-2 @max-[36rem]/pad:order-3 @max-[36rem]/pad:basis-full @max-[36rem]/pad:justify-between">
               {palette.colors.map((color, i) => (
                 <button
                   key={color}
@@ -311,7 +314,7 @@ export default function SketchpadPanel({
                   ))
                 : null}
             </div>
-            <div className="ms-auto flex items-center gap-0.5">
+            <div className="ms-auto flex items-center gap-0.5 @max-[60rem]/pad:order-2">
               <Tool
                 label={gt`Undo`}
                 hint={gt`Undo` + (mac ? " (⌘Z)" : " (Ctrl+Z)")}
@@ -335,20 +338,21 @@ export default function SketchpadPanel({
             </div>
           </>
         )}
-        <div className="flex items-center">
+        <div className="flex items-center @max-[60rem]/pad:ms-auto">
           <SharedTooltipTrigger
             label={onAttach ? hint : gt`The chat isn't ready to accept input right now.`}
             render={
               <Button
                 size="compact"
                 className="mx-1"
+                aria-label={gt`Add to chat`}
                 disabled={!onAttach || !drawing.bounds || busy}
                 onClick={attach}
               />
             }
           >
-            {gt`Add to chat`}
-            <CornerDownLeft className="size-3 opacity-65" />
+            <span className="@max-[29rem]/pad:hidden">{gt`Add to chat`}</span>
+            <CornerDownLeft className="size-3.5" />
           </SharedTooltipTrigger>
           <Tool label={gt`Hide sketchpad`} icon={ChevronDown} onClick={onHide} />
         </div>
