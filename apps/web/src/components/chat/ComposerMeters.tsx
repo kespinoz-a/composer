@@ -1,4 +1,5 @@
-import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId, ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
   planUsageWindows,
   elapsedShare,
@@ -10,6 +11,7 @@ import { useGT, useMessages } from "gt-react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
+import { serverEnvironment } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { ThreadDetailsUsageInput } from "./ThreadDetailsUsage";
@@ -18,6 +20,8 @@ import {
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,
 } from "./ThreadDetailsUsage.logic";
+import { usageReading, useUsageForecast } from "./useUsageForecast";
+import type { Runout } from "./usageForecast";
 
 type UsageWindow = ServerProviderUsageWindow | LimitPoolWindow;
 
@@ -46,7 +50,8 @@ function reading(window: UsageWindow, model: string | null, now: number) {
   return { label: window.label, minutes: source.windowDurationMins, used, pace, reset };
 }
 
-function relevantLimit(
+function rankedLimits(
+  environmentId: EnvironmentId,
   usage: ThreadDetailsUsageInput,
   providers: readonly ServerProvider[],
   now: number,
@@ -54,7 +59,8 @@ function relevantLimit(
   const { providerInstanceId, model, sources } = usage;
   const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
   const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
-  const driver = providers.find((provider) => provider.instanceId === providerInstanceId)?.driver;
+  const provider = providers.find((entry) => entry.instanceId === providerInstanceId);
+  const driver = provider?.driver;
   const windows =
     resolved?.kind === "pool"
       ? resolved.windows
@@ -67,7 +73,10 @@ function relevantLimit(
   // A spent limit wins. Otherwise show the window furthest ahead of even use.
   return [...windows, ...quotas.map((quota) => quota.window)]
     .filter((entry) => !hasClaudePlan || entry.id !== "monthly_spend")
-    .map((entry) => reading(entry, model, now))
+    .map((entry) => {
+      const limit = reading(entry, model, now);
+      return limit && { ...limit, sample: usageReading(environmentId, provider, limits, entry) };
+    })
     .filter((entry) => entry !== null)
     .sort(
       (a, b) =>
@@ -75,7 +84,7 @@ function relevantLimit(
         Number(b.pace !== null) - Number(a.pace !== null) ||
         b.used - (b.pace ?? 0) - (a.used - (a.pace ?? 0)) ||
         b.used - a.used,
-    )[0];
+    );
 }
 
 // Context has a fixed ceiling. Usage also has a clock, so spending ahead
@@ -92,23 +101,57 @@ function Meter({
   value,
   used,
   pace,
+  estimates,
 }: {
   label: string;
   detail: string;
   value?: string;
   used: number;
   pace?: number | null;
+  estimates?: { averageLabel: string; average: string; lastHour: string } | undefined;
 }) {
+  const gt = useGT();
+  const title = gt`Estimated time left`;
+  const hourLabel = gt`Last hour`;
   const tone = meterTone(used, pace);
   return (
     <SharedTooltipTrigger
-      label={detail}
+      label={
+        estimates ? (
+          <span className="grid gap-1 tabular-nums">
+            <strong className="font-medium">{title}</strong>
+            <span className="flex justify-between gap-3">
+              <span className="opacity-75">{estimates.averageLabel}</span>
+              <bdi>{estimates.average}</bdi>
+            </span>
+            <span className="flex justify-between gap-3">
+              <span className="opacity-75">{hourLabel}</span>
+              <bdi>{estimates.lastHour}</bdi>
+            </span>
+            <span className="mt-1 border-t border-current/15 pt-1.5 opacity-75">{detail}</span>
+          </span>
+        ) : (
+          detail
+        )
+      }
       render={
         <span
           role="meter"
           aria-label={label}
           aria-valuenow={Math.round(used)}
-          aria-valuetext={detail}
+          aria-valuetext={
+            estimates
+              ? [
+                  detail,
+                  title,
+                  estimates.averageLabel,
+                  estimates.average,
+                  hourLabel,
+                  estimates.lastHour,
+                ].join(" · ")
+              : detail
+          }
+          tabIndex={estimates ? 0 : undefined}
           aria-valuemin={0}
           aria-valuemax={100}
           className={cn(
@@ -155,10 +198,12 @@ function Meter({
 }
 
 export function ComposerMeters({
+  environmentId,
   usage,
   providers,
   newChat,
 }: {
+  environmentId: EnvironmentId;
   newChat: boolean;
   usage: ThreadDetailsUsageInput;
   providers: readonly ServerProvider[];
@@ -167,7 +212,19 @@ export function ComposerMeters({
   const m = useMessages();
   const locale = useFormattingLocale();
   const now = Date.parse(`${useNowMinute()}:00Z`);
-  const limit = relevantLimit(usage, providers, now);
+  // The parent ignores timestamp-only updates. Equal percentages from two separate
+  // checks still matter for the one-hour pace.
+  const live = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
+  const windows = rankedLimits(environmentId, usage, live ?? providers, now);
+  const limit = windows[0];
+  const forecast = useUsageForecast(windows, now);
+  function estimate(value: Runout) {
+    if (value === null) return gt`Not enough recent data`;
+    if (value === "reset") return gt`Resets first`;
+    if (value === "flat") return gt`No measured use`;
+    if (value === 0) return gt`Limit reached`;
+    return formatDuration(value, m);
+  }
   const context = usage.contextWindow;
   const max = context?.maxTokens;
   const minutes = limit?.minutes;
@@ -209,6 +266,15 @@ export function ComposerMeters({
           label={duration ? gt`${{ duration }} Usage` : limit.label}
           used={limit.used}
           pace={limit.pace}
+          estimates={
+            forecast && duration
+              ? {
+                  averageLabel: minutes === 10080 ? gt`Week so far` : gt`${{ duration }} average`,
+                  average: estimate(forecast.average),
+                  lastHour: estimate(forecast.lastHour),
+                }
+              : undefined
+          }
           detail={[
             gt`${{ label: limit.label }}: ${{ used: Math.round(limit.used) }}% used`,
             limit.pace === null
