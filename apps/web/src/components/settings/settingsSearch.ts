@@ -433,7 +433,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "character-style",
     title: msg("Character style"),
     to: "/settings/appearance",
-    searchTerms: [msg("agents avatars faces sidebar mentions")],
+    searchTerms: [
+      msg("agents avatars faces sidebar mentions"),
+      msg("Quarry"),
+      msg("grayscale geometric faceless machined parts"),
+    ],
   },
   {
     id: "legacy-shapes",

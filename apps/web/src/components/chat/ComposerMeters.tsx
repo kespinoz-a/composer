@@ -95,6 +95,19 @@ function meterTone(used: number, pace?: number | null) {
   return used >= 95 || ahead >= 20 ? "high" : used >= 85 || ahead >= 5 ? "watch" : "normal";
 }
 
+function compactDuration(
+  locale: string | undefined,
+  value: number,
+  unit: "minute" | "hour" | "day",
+) {
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit,
+    unitDisplay: "narrow",
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
 function Meter({
   label,
   detail,
@@ -108,7 +121,16 @@ function Meter({
   value?: string;
   used: number;
   pace?: number | null;
-  estimates?: { averageLabel: string; average: string; lastHour: string } | undefined;
+  estimates?:
+    | {
+        averageLabel: string;
+        shortLabel: string;
+        average: string;
+        lastHour: string;
+        shortAverage: string;
+        shortHour: string;
+      }
+    | undefined;
 }) {
   const gt = useGT();
   const title = gt`Estimated time left`;
@@ -116,6 +138,7 @@ function Meter({
   const tone = meterTone(used, pace);
   return (
     <SharedTooltipTrigger
+      className="pointer-events-none"
       label={
         estimates ? (
           <span className="grid gap-1 tabular-nums">
@@ -157,6 +180,7 @@ function Meter({
           className={cn(
             "grid min-w-0 gap-1 py-1 text-2xs leading-3 tabular-nums @max-[27rem]/footer:text-3xs",
             value ? "min-w-max flex-[1.4]" : "flex-1 @max-[24rem]/footer:min-w-max",
+            estimates && "@container/quota grid-cols-1 @min-[32rem]/footer:flex-[2.2]",
           )}
         />
       }
@@ -166,10 +190,27 @@ function Meter({
           className={cn(
             "truncate",
             value ? "@max-[37rem]/footer:hidden" : "@max-[31rem]/footer:hidden",
+            estimates && "@min-[10rem]/quota:@max-[14rem]/quota:hidden",
           )}
         >
           {label}
         </span>
+        {estimates ? (
+          <span className="hidden min-w-0 items-baseline gap-2 @min-[10rem]/quota:flex">
+            <span className="flex min-w-0 gap-1">
+              <span className="truncate">{estimates.shortLabel}</span>
+              <bdi className="min-w-0 truncate font-medium text-foreground/90">
+                {estimates.shortAverage}
+              </bdi>
+            </span>
+            <span className="flex min-w-0 gap-1">
+              <span className="truncate">{gt`Last hr`}</span>
+              <bdi className="min-w-0 truncate font-medium text-foreground/90">
+                {estimates.shortHour}
+              </bdi>
+            </span>
+          </span>
+        ) : null}
         <bdi className="shrink-0 font-medium text-foreground/90">
           {value ?? `${Math.round(used)}%`}
         </bdi>
@@ -225,15 +266,23 @@ export function ComposerMeters({
     if (value === 0) return gt`Limit reached`;
     return formatDuration(value, m);
   }
+  function shortEstimate(value: Runout) {
+    if (value === null || value === "flat") return "–";
+    if (value === "reset") return gt`Reset`;
+    const minutes = value / 60_000;
+    if (minutes < 60) return compactDuration(locale, Math.ceil(minutes), "minute");
+    if (minutes < 1440) return compactDuration(locale, minutes / 60, "hour");
+    return compactDuration(locale, minutes / 1440, "day");
+  }
   const context = usage.contextWindow;
   const max = context?.maxTokens;
   const minutes = limit?.minutes;
   const duration = minutes
-    ? new Intl.NumberFormat(locale, {
-        style: "unit",
-        unit: minutes % 1440 === 0 ? "day" : minutes % 60 === 0 ? "hour" : "minute",
-        unitDisplay: "narrow",
-      }).format(minutes % 1440 === 0 ? minutes / 1440 : minutes % 60 === 0 ? minutes / 60 : minutes)
+    ? compactDuration(
+        locale,
+        minutes % 1440 === 0 ? minutes / 1440 : minutes % 60 === 0 ? minutes / 60 : minutes,
+        minutes % 1440 === 0 ? "day" : minutes % 60 === 0 ? "hour" : "minute",
+      )
     : null;
   // A new draft is empty. An older conversation without a provider reading is unknown.
   const measured = context && max != null && max > 0;
@@ -249,6 +298,10 @@ export function ComposerMeters({
           : showContext
             ? "w-46 @max-[37rem]/footer:w-32"
             : "w-32 @max-[31rem]/footer:w-16",
+        forecast &&
+          (showContext
+            ? "@min-[32rem]/footer:w-[min(27rem,calc(100cqw_-_16rem))] @min-[32rem]/footer:@max-[37rem]/footer:gap-2"
+            : "@min-[32rem]/footer:w-[min(16rem,calc(100cqw_-_18rem))]"),
       )}
     >
       {measured ? (
@@ -270,6 +323,9 @@ export function ComposerMeters({
             forecast && duration
               ? {
                   averageLabel: minutes === 10080 ? gt`Week so far` : gt`${{ duration }} average`,
+                  shortLabel: minutes === 10080 ? gt`Week` : gt`Avg`,
+                  shortAverage: shortEstimate(forecast.average),
+                  shortHour: shortEstimate(forecast.lastHour),
                   average: estimate(forecast.average),
                   lastHour: estimate(forecast.lastHour),
                 }

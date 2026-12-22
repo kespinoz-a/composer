@@ -1,6 +1,11 @@
 import { Switch } from "../ui/switch";
 import { msg, useMessages, useGT } from "gt-react";
-import { characters, characterSheetSize } from "../threadCharacterArt";
+import {
+  characters,
+  characterSheetSize,
+  quarryCharacters,
+  quarrySheetSize,
+} from "../threadCharacterArt";
 import {
   characterSheets,
   characterStyles,
@@ -15,6 +20,7 @@ const labels = {
   glazed: msg("Glazed"),
   paper: msg("Cut paper"),
   neon: msg("Neon outline"),
+  quarry: msg("Quarry"),
 };
 
 export function CharacterStyleRow() {
@@ -31,8 +37,9 @@ export function CharacterStyleRow() {
         className="size-4.5 shrink-0"
         style={{
           backgroundImage: `url("${characterSheets[style]}")`,
-          backgroundSize: characterSheetSize,
-          backgroundPosition: characters[84]!.position,
+          backgroundSize: style === "quarry" ? quarrySheetSize : characterSheetSize,
+          backgroundPosition:
+            style === "quarry" ? quarryCharacters[0]!.position : characters[84]!.position,
         }}
       />
       <span className="truncate">{m(labels[style])}</span>

@@ -45,7 +45,11 @@ When the right panel fits beside the chat, it and Thread details keep their open
 
 Use ⌘Enter from the composer, conversation or sidebar to send and open the next unsent draft, then the first unread thread when there are no other drafts. With an empty composer the same shortcut advances without sending anything. A new chat shows zero context until the provider reports usage. When there are no unread threads, repeat it to walk through idle agents. Adjust **Settings → Appearance → Agent flash duration** to change how long the destination appears. Set the slider to zero to turn it off.
 
-In **Settings → Appearance**, turn on **Enable legacy shapes** to use the original sixteen characters. Turn it off to return to your saved characters and style. The context and usage bars start neutral, turn amber as capacity runs low and turn red near the limit. The line on Usage shows even consumption up to the next reset. Running ahead of that line can also trigger a warning.
+Choose **Settings → Appearance → Character style → Quarry** for grayscale machined parts. Quarry keeps its own assignments, so switching back restores the previous characters. **Enable legacy shapes** temporarily overrides the style with the original sixteen characters.
+
+The context and usage bars start neutral, turn amber as capacity runs low and turn red near the limit. The line on Usage shows even consumption up to the next reset. Running ahead of that line can also trigger a warning.
+
+Usage estimates how long the displayed allowance will last at two rates, the average since its last reset and the pace over the past hour. Hover over the bar or focus it for both estimates in a narrow chat. **Reset** means the allowance should renew first. A dash means there is too little recent data or no measurable change. Composer saves recent quota readings on this device. The hourly estimate needs readings about an hour apart.
 
 ## Linear board (experimental)
 

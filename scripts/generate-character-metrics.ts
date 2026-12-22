@@ -4,7 +4,32 @@ import sharp from "sharp";
 import { format } from "vite-plus/fmt";
 
 const root = new URL("../apps/web/src/", import.meta.url);
-async function measureSheet(name: string) {
+
+// In a monochrome set, rotating the same outline should contribute little to
+// visual separation. Compare the 20px coverage masks every 15 degrees offline.
+function alignedMasks(alpha: number[], side: number) {
+  const center = (side - 1) / 2;
+  const masks = [];
+  for (let step = 0; step < 24; step++) {
+    const angle = (step * Math.PI) / 12;
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    for (const flip of [1, -1]) {
+      masks.push(
+        alpha.map((_, i) => {
+          const x = (i % side) - center;
+          const y = Math.floor(i / side) - center;
+          const u = Math.round(center + flip * (x * cos - y * sin));
+          const v = Math.round(center + x * sin + y * cos);
+          return u < 0 || v < 0 || u >= side || v >= side ? 0 : alpha[v * side + u]!;
+        }),
+      );
+    }
+  }
+  return masks;
+}
+
+async function measureSheet(name: string, matchOutlines = false) {
   const sheet = NodeFS.readFileSync(new URL("assets/" + name, root));
   const tile = 64;
   const { width, height } = await sharp(sheet).metadata();
@@ -51,17 +76,19 @@ async function measureSheet(name: string) {
   for (let i = 0; i < columns * (height / tile); i++) {
     const small = await measure(i, 16);
     const large = await measure(i, 20);
-    // Store each unordered pair once. Quantization keeps the whole table near 10 KiB.
-    const distances = tiles.map((other) =>
-      Math.round(
-        255 *
-          Math.sqrt(
-            (meanSquare(small.shape, other.small) + meanSquare(large.shape, other.large)) / 2,
-          ),
-      ),
-    );
+    const alpha = large.shape.filter((_, index) => index % 3 === 0);
+    const masks = matchOutlines ? alignedMasks(alpha, 20) : [];
+    // Store each unordered pair once. Preserve a contribution from shading
+    // and interior details even for two parts with identical profiles.
+    const distances = tiles.map((other) => {
+      const pixels =
+        (meanSquare(small.shape, other.small) + meanSquare(large.shape, other.large)) / 2;
+      let outline = pixels;
+      for (const mask of masks) outline = Math.min(outline, meanSquare(mask, other.alpha));
+      return Math.round(255 * Math.sqrt((pixels + 3 * outline) / 4));
+    });
     rows.push(`  [${large.hue}, "${Buffer.from(distances).toString("base64")}"],`);
-    tiles.push({ small: small.shape, large: large.shape });
+    tiles.push({ small: small.shape, large: large.shape, alpha });
   }
   return rows.join("\n");
 }
@@ -73,6 +100,9 @@ const { code, errors } = await format(
 // in degrees and the RMS distances to the preceding tiles in sheet order.
 export const characterMetrics: ReadonlyArray<readonly [number, string]> = [
 ${await measureSheet("thread-characters.webp")}
+];
+export const quarryMetrics: ReadonlyArray<readonly [number, string]> = [
+${await measureSheet("thread-characters-quarry.webp", true)}
 ];
 export const legacyMetrics: ReadonlyArray<readonly [number, string]> = [
 ${await measureSheet("thread-characters-legacy.svg")}

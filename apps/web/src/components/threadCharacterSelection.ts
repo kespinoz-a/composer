@@ -1,8 +1,12 @@
 import * as Hash from "effect/Hash";
 import { silhouetteCount } from "./threadCharacterArt.ts";
-import { characterMetrics, legacyMetrics } from "./threadCharacterMetrics.generated.ts";
+import {
+  characterMetrics,
+  legacyMetrics,
+  quarryMetrics,
+} from "./threadCharacterMetrics.generated.ts";
 
-function createSelection(metrics: typeof characterMetrics, shapes: number) {
+function createSelection(metrics: typeof characterMetrics, shapes: number, monochrome = false) {
   const distances = metrics.map(([, encoded]) => atob(encoded));
   const count = metrics.length;
   const variantHue = (index: number) => Math.floor(index / count) * 137.507764;
@@ -17,6 +21,7 @@ function createSelection(metrics: typeof characterMetrics, shapes: number) {
     const i = a % count;
     const j = b % count;
     const shape = i === j ? 0 : distances[Math.max(i, j)]!.charCodeAt(Math.min(i, j)) / 255;
+    if (monochrome) return shape * shape;
     const color = 0.44 * Math.sin(((characterHue(a) - characterHue(b)) * Math.PI) / 360);
     return shape * shape + color * color;
   }
@@ -33,12 +38,14 @@ function createSelection(metrics: typeof characterMetrics, shapes: number) {
     const nearby: number[] = [];
     const frequency = new Uint32Array(shapes);
     // Score each available candidate once per neighbor, even when rerolling an entire book.
-    let base = Math.floor(used.size / count) * count;
+    // Quarry has no recolors. Once all parts have been assigned, choose from
+    // the full set again, favoring parts absent from the visible lineup.
+    let base = monochrome ? 0 : Math.floor(used.size / count) * count;
     const nearest = new Float64Array(count).fill(Infinity);
     const totals = new Float64Array(count);
     const compare = (other: number) => {
       for (let i = 0; i < count; i++) {
-        if (used.has(base + i)) continue;
+        if (!monochrome && used.has(base + i)) continue;
         const distance = distanceSquared(base + i, other);
         nearest[i] = Math.min(nearest[i]!, distance);
         totals[i] = totals[i]! + distance;
@@ -50,16 +57,21 @@ function createSelection(metrics: typeof characterMetrics, shapes: number) {
       const shape = index % shapes;
       frequency[shape] = frequency[shape]! + 1;
     };
+    const collisions = new Set<string>();
     for (const key of lineup) {
       const index = saved[key];
-      if (index !== undefined) add(index);
+      if (index === undefined) continue;
+      if (monochrome && frequency[index % count] && nearby.length < count) {
+        collisions.add(key);
+      } else {
+        add(index);
+      }
     }
-    // Start a recolored set only after exhausting the current sheet.
-    for (const key of keys) {
-      if (saved[key] !== undefined) continue;
+    for (const key of new Set([...collisions, ...keys])) {
+      if (saved[key] !== undefined && !collisions.has(key)) continue;
       // Consider all available poses of every fresh shape. Maximize distance from the
       // closest neighbor first, then RMS separation from the rest of the lineup.
-      if (used.size >= base + count) {
+      if (!monochrome && used.size >= base + count) {
         base += count;
         nearest.fill(Infinity);
         totals.fill(0);
@@ -72,8 +84,10 @@ function createSelection(metrics: typeof characterMetrics, shapes: number) {
       let sum = -1;
       for (let offset = 0; offset < count; offset++) {
         const tile = (start + offset) % count;
-        const index = base + tile;
-        if (used.has(index)) continue;
+        let index = base + tile;
+        if (monochrome && used.size >= count) {
+          while (used.has(index)) index += count;
+        } else if (used.has(index)) continue;
         if (previous[key] === index && used.size + 1 < base + count) continue;
         const uses = frequency[index % shapes]!;
         if (uses > repeats) continue;
@@ -86,6 +100,8 @@ function createSelection(metrics: typeof characterMetrics, shapes: number) {
           sum = total;
         }
       }
+      const replaced = saved[key];
+      if (replaced !== undefined) used.delete(replaced);
       saved[key] = best;
       used.add(best);
       add(best);
@@ -97,3 +113,4 @@ function createSelection(metrics: typeof characterMetrics, shapes: number) {
 }
 export const modernSelection = createSelection(characterMetrics, silhouetteCount);
 export const legacySelection = createSelection(legacyMetrics, legacyMetrics.length);
+export const quarrySelection = createSelection(quarryMetrics, quarryMetrics.length, true);

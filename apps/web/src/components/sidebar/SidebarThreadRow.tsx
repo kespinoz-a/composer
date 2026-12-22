@@ -496,7 +496,13 @@ type SortableThreadRowBag = Pick<
 
 function useActiveRowTint(thread: ScopedThreadRef, active: boolean) {
   const character = useThreadCharacter(active ? thread : null);
-  return character ? { backgroundColor: `hsl(${character.hue} 78% 62% / 0.115)` } : undefined;
+  if (!character) return undefined;
+  return {
+    backgroundColor:
+      character.hue === null
+        ? "color-mix(in srgb, var(--foreground) 8%, transparent)"
+        : `hsl(${character.hue} 78% 62% / 0.115)`,
+  };
 }
 
 export const draftPenClassName = "size-3 shrink-0 text-sidebar-muted-foreground";

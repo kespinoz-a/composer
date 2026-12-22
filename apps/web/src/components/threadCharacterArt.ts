@@ -56,20 +56,141 @@ const temperaments = ["Curious", "Playful", "Watchful"] as const;
 const rows = (forms.length * temperaments.length) / columns;
 export const characterSheetSize = `${columns * 100}% ${rows * 100}%`;
 
+function tilePosition(index: number, rowCount: number) {
+  return `${((index % columns) / (columns - 1)) * 100}% ${(Math.floor(index / columns) / (rowCount - 1)) * 100}%`;
+}
+
 export const characters = temperaments.flatMap((temperament, pose) =>
   forms.map(([name, ...motions], i) => {
     const index = pose * forms.length + i;
-    const x = (index % columns) / (columns - 1);
-    const y = Math.floor(index / columns) / (rows - 1);
     return {
       name: `${temperament} ${name}`,
       motion: motions[pose],
-      position: `${x * 100}% ${y * 100}%`,
+      position: tilePosition(index, rows),
     };
   }),
 );
 
 export const silhouetteCount = forms.length;
+
+// One distinct machined part per tile, in sheet order. Each has its own motion.
+const parts = [
+  ["Sprocket", "turn"],
+  ["Yoke", "float"],
+  ["Crank", "turn"],
+  ["Bevel", "glide"],
+  ["Rail", "float"],
+  ["Chassis", "tilt"],
+  ["Elbow", "glide"],
+  ["Rotor", "turn"],
+  ["Cam", "turn"],
+  ["Spindle", "glide"],
+  ["Jaw", "float"],
+  ["Flange", "tilt"],
+  ["Clamp", "tilt"],
+  ["Drill", "tilt"],
+  ["Fork", "tilt"],
+  ["Pocket", "glide"],
+  ["Bit", "float"],
+  ["Key", "tilt"],
+  ["Hub", "glide"],
+  ["Socket", "float"],
+  ["Star", "turn"],
+  ["Spline", "glide"],
+  ["Column", "float"],
+  ["Gimbal", "turn"],
+  ["Portal", "glide"],
+  ["Dogbone", "float"],
+  ["Rocker", "tilt"],
+  ["Gusset", "glide"],
+  ["Saddle", "float"],
+  ["Slide", "tilt"],
+  ["Cheek", "glide"],
+  ["Hook", "tilt"],
+  ["Anvil", "tilt"],
+  ["Crosshead", "glide"],
+  ["Buckle", "float"],
+  ["Keystone", "tilt"],
+  ["Tee", "glide"],
+  ["Dogleg", "float"],
+  ["Carriage", "tilt"],
+  ["Vee", "glide"],
+  ["Pawl", "tilt"],
+  ["Guide", "tilt"],
+  ["Shuttle", "tilt"],
+  ["Forklift", "float"],
+  ["Prism", "tilt"],
+  ["Comb", "glide"],
+  ["Stop", "float"],
+  ["Pivot", "tilt"],
+  ["Collet", "glide"],
+  ["Spool", "float"],
+  ["Hex nut", "tilt"],
+  ["Thumbscrew", "glide"],
+  ["Roller", "float"],
+  ["Cup", "tilt"],
+  ["Capstan", "glide"],
+  ["Piston", "float"],
+  ["Auger", "tilt"],
+  ["Punch", "glide"],
+  ["Washer", "float"],
+  ["Collar", "tilt"],
+  ["Handle", "glide"],
+  ["Roll pin", "tilt"],
+  ["Spinner", "turn"],
+  ["Chuck", "turn"],
+  ["Bush", "float"],
+  ["Funnel", "tilt"],
+  ["Crown", "glide"],
+  ["Rivet", "float"],
+  ["Manifold", "tilt"],
+  ["Poppet", "glide"],
+  ["Bearing", "turn"],
+  ["Dowel", "tilt"],
+  ["Bellcrank", "glide"],
+  ["Scissor", "tilt"],
+  ["Chain", "tilt"],
+  ["Valve", "turn"],
+  ["Impeller", "turn"],
+  ["Pincer", "tilt"],
+  ["Tie", "glide"],
+  ["Clutch", "turn"],
+  ["Rim", "turn"],
+  ["Feeder", "glide"],
+  ["Hinge", "tilt"],
+  ["Halves", "tilt"],
+  ["Spring", "glide"],
+  ["Universal", "float"],
+  ["Ball joint", "tilt"],
+  ["Coupling", "glide"],
+  ["Flyweight", "tilt"],
+  ["Turbine", "turn"],
+  ["Toggle", "tilt"],
+  ["Claw", "tilt"],
+  ["Hanger", "tilt"],
+  ["Blade", "tilt"],
+  ["Ratchet", "turn"],
+  ["Anchor", "tilt"],
+  ["Clevis pin", "glide"],
+  ["Winch", "float"],
+  ["Vanes", "tilt"],
+  ["Dovetail", "glide"],
+  ["Wedge", "float"],
+  ["Blade block", "tilt"],
+  ["Wire guide", "glide"],
+  ["Cage", "float"],
+  ["Track", "tilt"],
+  ["Horseshoe", "glide"],
+  ["Anemometer", "turn"],
+  ["Wobble plate", "turn"],
+] as const;
+const quarryRows = parts.length / columns;
+export const quarrySheetSize = `${columns * 100}% ${quarryRows * 100}%`;
+export const quarryCharacters = parts.map(([name, motion], i) => ({
+  name,
+  motion,
+  position: tilePosition(i, quarryRows),
+}));
 
 // The original sheet uses one pose for each of its sixteen shapes.
 export const legacyCharacters = [

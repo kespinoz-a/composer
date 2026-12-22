@@ -11,8 +11,14 @@ import {
 import { observeVisibleAnimation } from "../lib/visibleAnimation";
 import legacySheet from "../assets/thread-characters-legacy.svg";
 import { characterSheets, useCharacterStyle, useLegacyShapes } from "./threadCharacterStyle";
-import { characters, characterSheetSize, legacyCharacters } from "./threadCharacterArt";
-import { modernSelection, legacySelection } from "./threadCharacterSelection";
+import {
+  characters,
+  characterSheetSize,
+  legacyCharacters,
+  quarryCharacters,
+  quarrySheetSize,
+} from "./threadCharacterArt";
+import { modernSelection, legacySelection, quarrySelection } from "./threadCharacterSelection";
 
 const assignments = Schema.Record(Schema.String, Schema.Int);
 type Assignments = typeof assignments.Type;
@@ -60,7 +66,7 @@ function createBook(storageKey: string, selection: typeof modernSelection, avoid
         selection.assignCharacters(
           uniqueAssignments(current),
           keys,
-          book.size ? book.keys() : Object.keys(current),
+          book.size || selection === quarrySelection ? book.keys() : Object.keys(current),
           avoid,
         ),
       empty,
@@ -72,19 +78,39 @@ function createBook(storageKey: string, selection: typeof modernSelection, avoid
   return { store, book, pending, dealCharacters, ...selection };
 }
 const modern = createBook("composer:thread-characters:glazed", modernSelection, previous);
+const quarry = createBook("composer:thread-characters:quarry", quarrySelection, empty);
 const legacy = createBook("composer:thread-characters:legacy", legacySelection, empty);
 
 export function useThreadCharacter(thread: ScopedThreadRef | null | undefined, inBook = false) {
   const key = thread ? scopedThreadKey(thread) : undefined;
   const [original] = useLegacyShapes();
+  const [style] = useCharacterStyle();
+  const stone = !original && style === "quarry";
   const { store, book, pending, dealCharacters, variantHue, characterHue } = original
     ? legacy
-    : modern;
+    : stone
+      ? quarry
+      : modern;
   const index = useStore(store, (saved) => (key === undefined ? undefined : saved[key]));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- batch first appearances into a single local storage write before paint
   useLayoutEffect(() => {
     if (key === undefined) return;
-    if (index === undefined) {
+    // A returning thread can share a part with a newer one after the entire
+    // sheet has been used. Keep the agent already in view stable.
+    const collision =
+      stone &&
+      inBook &&
+      index !== undefined &&
+      !book.has(key) &&
+      book.size < quarryCharacters.length &&
+      Array.from(book.keys()).some((other) => {
+        const assigned = store.getState()[other];
+        return (
+          assigned !== undefined &&
+          assigned % quarryCharacters.length === index % quarryCharacters.length
+        );
+      });
+    if (index === undefined || collision) {
       if (pending.size === 0) queueMicrotask(dealCharacters);
       pending.add(key);
     }
@@ -95,9 +121,10 @@ export function useThreadCharacter(thread: ScopedThreadRef | null | undefined, i
       if (remaining) book.set(key, remaining);
       else book.delete(key);
     };
-  }, [index, key, inBook, book, pending, dealCharacters]);
+  }, [index, key, inBook, book, pending, dealCharacters, stone, store]);
   if (index === undefined) return undefined;
-  const count = original ? legacyCharacters.length : characters.length;
+  const tiles = stone ? quarryCharacters : characters;
+  const count = original ? legacyCharacters.length : tiles.length;
   const variant = Math.floor(index / count);
   const tile = index % count;
   const [name, motion] = legacyCharacters[tile % legacyCharacters.length]!;
@@ -108,12 +135,14 @@ export function useThreadCharacter(thread: ScopedThreadRef | null | undefined, i
           motion,
           position: `${((tile % 4) / 3) * 100}% ${(Math.floor(tile / 4) / 3) * 100}%`,
         }
-      : characters[tile]!),
+      : tiles[tile]!),
     original,
-    hue: characterHue(index),
+    sheet: original ? legacySheet : characterSheets[style],
+    hue: stone ? null : characterHue(index),
     index,
     variant,
-    filter: variant ? `hue-rotate(${variantHue(index)}deg)` : undefined,
+    sheetSize: original ? "400% 400%" : stone ? quarrySheetSize : characterSheetSize,
+    filter: variant && !stone ? `hue-rotate(${variantHue(index)}deg)` : undefined,
   };
 }
 
@@ -127,7 +156,6 @@ export function ThreadCharacter({
   size?: "sidebar" | "mention" | "chip";
 }) {
   const character = useThreadCharacter(thread, size === "sidebar");
-  const [style] = useCharacterStyle();
   const side = size === "sidebar" ? "1.25rem" : size === "chip" ? "1em" : "1rem";
   const dimensions = { display: "inline-block", width: side, height: side };
   const className = "pointer-events-none relative shrink-0";
@@ -142,8 +170,8 @@ export function ThreadCharacter({
       className={className}
       style={{
         ...dimensions,
-        backgroundImage: `url("${character.original ? legacySheet : characterSheets[style]}")`,
-        backgroundSize: character.original ? "400% 400%" : characterSheetSize,
+        backgroundImage: `url("${character.sheet}")`,
+        backgroundSize: character.sheetSize,
         scale: character.original && variant % 2 ? "-1 1" : undefined,
         backgroundPosition: position,
         filter,
