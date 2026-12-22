@@ -1,6 +1,12 @@
 import { preloadChunk } from "../../lib/chunkReloadGuard";
 import type { RightPanelSurface } from "../../rightPanelStore";
 
+export const loadSketchpad = () => import("../sketchpad/SketchpadPanel");
+
+export function preloadSketchpad(): void {
+  preloadChunk(loadSketchpad);
+}
+
 export const loadPullRequestDetailPanel = () =>
   import("../pullRequest/PullRequestDetailPanel").then((module) => ({
     default: module.PullRequestDetailPanel,
@@ -30,6 +36,9 @@ export function preloadThreadPullRequestsPanel(): void {
 
 export function preloadRightPanelSurface(kind: RightPanelSurface["kind"]): void {
   switch (kind) {
+    case "sketchpad":
+      preloadSketchpad();
+      return;
     case "pull-request":
       preloadPullRequestDetailPanel();
       return;

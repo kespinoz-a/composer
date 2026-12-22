@@ -51,6 +51,14 @@ The context and usage bars start neutral, turn amber as capacity runs low and tu
 
 Usage estimates how long the displayed allowance will last at two rates, the average since its last reset and the pace over the past hour. Hover over the bar or focus it for both estimates in a narrow chat. **Reset** means the allowance should renew first. A dash means there is too little recent data or no measurable change. Composer saves recent quota readings on this device. The hourly estimate needs readings about an hour apart.
 
+## Sketchpad
+
+In a chat’s right panel, choose **+ → Sketchpad** or press **K** in the panel menu. Pick one of six colors and three pen widths. Scroll or pinch to zoom. Hold Space and drag, drag with the middle mouse button, or move two fingers together to pan. Click the zoom percentage to bring the drawing back into view.
+
+With the sketchpad focused, **⌘Z** steps back to a pause, corner or bend. Long sweeps unwind in sections. **⇧⌘Z** restores a section. Use Ctrl in place of ⌘ on Windows or Linux. Clearing the drawing is also undoable.
+
+Press **Enter** on the canvas or choose **Add to chat** to attach the whole drawing to your draft, including anything outside the current view. The grid stays out of the image. Review the draft and send it when ready. Each chat keeps a separate editable sketch in this window’s session. Attach it before closing the window if you want to keep a copy.
+
 ## Linear board (experimental)
 
 Connect Linear and link your team to a project under **Settings → Source control & issues → Issue trackers**. In the right panel, choose **+ → Linear board**. Use the regular right panel toggle to close or reopen it. Use **Mine** to filter by assignee, search by title or ID, and select a status to jump to its column. Open a card to follow its link to Linear. The board is read-only. Use Linear to edit issues, move them between columns or comment. **Load more** brings in older issues when counts end in a plus. Drag the left edge to resize the panel. Composer remembers that width separately across projects.

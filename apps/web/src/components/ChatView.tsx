@@ -2966,6 +2966,7 @@ export default function ChatView(props: ChatViewProps) {
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
     addSubagentsSurfaceStable,
+    openSketchpad,
     openLinearBoard,
     closePreviewPanelStable,
     copyRightPanelFilePathStable,
@@ -4960,6 +4961,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddTerminal={addTerminalSurfaceStable}
           onAddDiff={addDiffSurfaceStable}
           onAddFiles={addFilesSurfaceStable}
+          onAddSketchpad={openSketchpad}
           onAddLinearBoard={openLinearBoard}
           onAddPullRequest={addPullRequestSurfaceStable}
           onAddPullRequests={addPullRequestsSurfaceStable}
