@@ -188,9 +188,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "pull-requests");
   };
   const addPullRequestsSurfaceStable = useStableCallback(addPullRequestsSurface);
-  const openSketchpad = useStableCallback(() => {
-    if (activeThreadRef) useRightPanelStore.getState().open(activeThreadRef, "sketchpad");
-  });
   const openLinearBoard = useStableCallback(() => {
     if (!activeThreadRef) return;
     // Reuse the saved surface so the board keeps the previous panel position and width.
@@ -393,7 +390,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
     addSubagentsSurfaceStable,
-    openSketchpad,
     openLinearBoard,
     closePreviewPanelStable,
     copyRightPanelFilePathStable,

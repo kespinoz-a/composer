@@ -1,4 +1,23 @@
-import { CornerDownLeft, Minus, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
+import {
+  ChevronDown,
+  CornerDownLeft,
+  Frame,
+  Group,
+  ListTree,
+  Minus,
+  MousePointer2,
+  PencilLine,
+  Plus,
+  Redo2,
+  Square,
+  StickyNote,
+  Trash2,
+  Undo2,
+  Ungroup,
+  Workflow,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useGT } from "gt-react";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTheme } from "~/hooks/useTheme";
@@ -7,30 +26,85 @@ import { isMacPlatform } from "~/lib/utils";
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
+import { DrawerTabs } from "../chat/DrawerTabs";
+import { useDrawerSize } from "../chat/useDrawerSize";
 import { DrawingSurface } from "./DrawingSurface";
+import { LabelEditor } from "./DiagramLayer";
+import { useDiagram } from "./useDiagram";
+import { OutlineEditor } from "./OutlineEditor";
+import { outlineOf, readOutline } from "./outline";
+import { scene } from "./scene";
 import {
   changeSketch,
+  contents,
   exportSketch,
   fit,
   loadSketch,
   palettes,
   saveSketch,
-  visibleMarks,
   zoom,
+  type Sketch,
 } from "./sketch";
 
 const weights = [1.4, 3, 6];
 const center = { x: 0, y: 0 };
 
+function Tool({
+  label,
+  hint,
+  icon: Icon,
+  active,
+  disabled,
+  onClick,
+  caption,
+}: {
+  label: string;
+  hint?: string;
+  icon: LucideIcon;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  caption?: string;
+}) {
+  return (
+    <SharedTooltipTrigger
+      label={hint ?? label}
+      render={
+        <Button
+          size={caption ? "compact" : "icon-xs"}
+          type="button"
+          variant={active ? "secondary" : "ghost-muted"}
+          aria-pressed={active}
+          aria-label={label}
+          disabled={disabled}
+          onClick={onClick}
+        />
+      }
+    >
+      <Icon />
+      {caption}
+    </SharedTooltipTrigger>
+  );
+}
+
 export default function SketchpadPanel({
   threadKey,
   onAttach,
+  onOpenTerminal,
+  onHide,
+  ...sizing
 }: {
   threadKey: string;
   onAttach: AttachPreviewFile | undefined;
+  onOpenTerminal: (() => void) | undefined;
+  onHide: () => void;
+  height: number;
+  composerHeight: number;
+  onHeightChange: (height: number) => void;
 }) {
   const gt = useGT();
   const view = useOwnerWindow();
+  const { drawerRef, resizeHandle, style } = useDrawerSize(sizing);
   const { resolvedTheme } = useTheme();
   const palette = palettes[resolvedTheme];
   const colors = [
@@ -48,13 +122,24 @@ export default function SketchpadPanel({
   const [busy, setBusy] = useState(false);
   const key = "composer:sketchpad:v1:" + threadKey;
   const [sketch, update] = useState(() => loadSketch(key));
-  const marks = visibleMarks(sketch.past);
+  const [outline, setOutline] = useState<{
+    base: ReturnType<typeof outlineOf>;
+    text: string;
+    initial: Sketch;
+    missing: string[];
+  } | null>(null);
+  const editingOutline = !!outline;
   const { camera } = sketch;
+  const tools = useDiagram(sketch, update, surface, ink);
+  const { drawing, editor, selection } = tools;
+  const selected =
+    selection.length === 1
+      ? [...drawing.blocks, ...drawing.groups, ...drawing.edges].find((o) => o.id === selection[0])
+      : undefined;
   const mac = isMacPlatform(view.navigator.platform);
   const hint = gt`Scroll to zoom. Hold Space and drag to pan. Press Enter to add the drawing to chat.`;
-
   const save = useEffectEvent(() => saveSketch(key, sketch));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- save session drawings on tab changes and reloads, outside the input path.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus the canvas on drawer entry and save session drawings on tab changes and reloads.
   useLayoutEffect(() => {
     const persist = () => save();
     view.addEventListener("pagehide", persist);
@@ -63,24 +148,54 @@ export default function SketchpadPanel({
       persist();
     };
   }, [view]);
-
-  const change = (action: "undo" | "redo" | "clear") => update((s) => changeSketch(s, action));
+  const focus = () => surface.current?.focus({ preventScroll: true });
+  const beginOutline = () => {
+    tools.choosePen(false);
+    const base = outlineOf(contents(sketch.past).diagram, gt`Block`);
+    setOutline({ initial: sketch, base, text: base.text, missing: [] });
+  };
+  const exitOutline = (cancel: boolean) => {
+    if (cancel && outline) update(outline.initial);
+    setOutline(null);
+  };
+  const fitOutline = useEffectEvent(() => {
+    const rect = surface.current?.getBoundingClientRect();
+    if (rect) update((s) => ({ ...s, camera: fit(drawing.bounds, rect) }));
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fit the narrower preview and refocus the canvas after its inert attribute clears.
+  useLayoutEffect(() => {
+    if (editingOutline) fitOutline();
+    else surface.current?.focus({ preventScroll: true });
+  }, [editingOutline]);
+  const editOutline = (text: string) => {
+    if (!outline) return;
+    const { diagram, missing } = readOutline(text, outline.base, ink);
+    setOutline({ ...outline, text, missing });
+    const next =
+      text === outline.base.text ? outline.initial : changeSketch(outline.initial, diagram);
+    const rect = surface.current?.getBoundingClientRect();
+    const bounds = scene(diagram, contents(next.past).marks).bounds;
+    update(rect ? { ...next, camera: fit(bounds, rect) } : next);
+  };
+  const change = (action: "undo" | "redo" | "clear") => {
+    tools.clearSelection();
+    update((s) => changeSketch(s, action));
+  };
   const magnify = (factor: number) =>
     update((s) => ({ ...s, camera: zoom(s.camera, factor, center) }));
   const attach = () => {
-    if (!onAttach || !marks.length || busy) return;
+    if (!onAttach || !drawing.bounds || busy) return;
     setBusy(true);
-    void onAttach(() => exportSketch(marks, palette, gt`Unable to add to chat`)).finally(() =>
+    void onAttach(() => exportSketch(drawing, palette, gt`Unable to add to chat`)).finally(() =>
       setBusy(false),
     );
   };
   return (
-    <div
+    <aside
       data-sketchpad=""
-      className="@container/pad flex min-h-0 flex-1 flex-col overflow-hidden bg-background select-none"
-      onClick={(event) => {
-        if (event.detail > 0) surface.current?.focus({ preventScroll: true });
-      }}
+      ref={drawerRef}
+      style={style}
+      className="@container/pad relative z-45 flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden border-t border-foreground/17 bg-background select-none"
       onKeyDown={(event) => {
         if (
           event.defaultPrevented ||
@@ -96,161 +211,217 @@ export default function SketchpadPanel({
         change(key === "y" || event.shiftKey ? "redo" : "undo");
       }}
     >
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-y-1 border-b border-border/60 px-2 py-1.5">
-        <div className="flex items-center gap-1 @max-[20rem]/pad:w-full @max-[20rem]/pad:justify-between @min-[25rem]/pad:gap-2">
-          <div className="flex items-center">
-            {palette.colors.map((color, i) => (
-              <button
-                key={color}
-                type="button"
-                aria-label={colors[i]}
-                aria-pressed={i === ink}
-                className="grid size-6 cursor-pointer place-items-center rounded-full aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-foreground outline-ring hover:bg-accent focus-visible:outline-1 @min-[25rem]/pad:size-7"
-                onClick={() => setInk(i)}
-              >
-                <span className="size-3.5 rounded-full" style={{ backgroundColor: color }} />
-              </button>
-            ))}
+      {resizeHandle}
+      <div
+        className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/60 px-2 py-1.5"
+        onClick={(e) => {
+          if (e.detail > 0 && !editingOutline) focus();
+        }}
+      >
+        <DrawerTabs active="sketchpad" onTerminal={onOpenTerminal} />
+        <Tool
+          label={gt`Outline`}
+          caption={gt`Outline`}
+          icon={ListTree}
+          active={editingOutline}
+          onClick={() => (outline ? exitOutline(false) : beginOutline())}
+        />
+        {outline ? (
+          <div className="ms-auto flex items-center gap-1">
+            <Button
+              variant="ghost-muted"
+              size="compact"
+              onClick={() => exitOutline(true)}
+            >{gt`Cancel`}</Button>
+            <Button size="compact" onClick={() => exitOutline(false)}>{gt`Done`}</Button>
           </div>
-          <span className="h-3.5 w-px bg-border" />
-          <div className="flex items-center">
-            {weights.map((weight, i) => (
-              <button
-                key={weight}
-                type="button"
-                aria-label={widths[i]}
-                aria-pressed={i === size}
-                className="grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-1 aria-pressed:bg-accent aria-pressed:text-foreground @min-[25rem]/pad:size-7"
-                onClick={() => setSize(i)}
-              >
-                <span
-                  className="rounded-full bg-current"
-                  style={{ width: weight * 1.8 + 1, height: weight * 1.8 + 1 }}
+        ) : (
+          <>
+            <div className="flex flex-1 flex-wrap items-center justify-center gap-0.5">
+              <Tool
+                label={gt`Pen`}
+                icon={PencilLine}
+                active={tools.pen}
+                onClick={() => tools.choosePen(true)}
+              />
+              <Tool
+                label={gt`Select`}
+                hint={gt`Drag around blocks to select them. Double-click to edit a label.`}
+                icon={MousePointer2}
+                active={!tools.pen}
+                onClick={() => tools.choosePen(false)}
+              />
+              <Tool label={gt`Add block`} icon={Square} onClick={() => tools.add(false)} />
+              <Tool label={gt`Add note`} icon={StickyNote} onClick={() => tools.add(true)} />
+              <Tool
+                label={tools.ungroup ? gt`Ungroup` : gt`Group`}
+                icon={tools.ungroup ? Ungroup : Group}
+                disabled={!tools.canGroup}
+                onClick={tools.groupSelection}
+              />
+              <Tool
+                label={gt`Arrange`}
+                icon={Workflow}
+                disabled={drawing.blocks.length < 2}
+                onClick={tools.tidy}
+              />
+              {drawing.ink.length > 0 ? (
+                <Tool
+                  label={gt`Convert sketch`}
+                  caption={gt`Convert`}
+                  icon={Frame}
+                  onClick={tools.convert}
                 />
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="ml-auto flex items-center gap-0.5">
-          <SharedTooltipTrigger
-            label={gt`Undo` + (mac ? " (⌘Z)" : " (Ctrl+Z)")}
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                aria-label={gt`Undo`}
+              ) : null}
+              {selection.length > 0 ? (
+                <Tool label={gt`Delete selection`} icon={X} onClick={tools.erase} />
+              ) : null}
+            </div>
+            <div className="flex items-center gap-0.5">
+              {palette.colors.map((color, i) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-label={colors[i]}
+                  aria-pressed={i === (selected?.ink ?? ink)}
+                  className="grid size-6 cursor-pointer place-items-center rounded-full outline-ring hover:bg-accent focus-visible:outline-1 aria-pressed:ring-1 aria-pressed:ring-foreground aria-pressed:ring-inset"
+                  onClick={() => {
+                    setInk(i);
+                    tools.color(i);
+                  }}
+                >
+                  <span className="size-3.5 rounded-full" style={{ backgroundColor: color }} />
+                </button>
+              ))}
+              {tools.pen
+                ? weights.map((weight, i) => (
+                    <button
+                      key={weight}
+                      type="button"
+                      aria-label={widths[i]}
+                      aria-pressed={i === size}
+                      className="grid size-6 cursor-pointer place-items-center rounded-md text-muted-foreground outline-ring hover:bg-accent focus-visible:outline-1 aria-pressed:bg-accent aria-pressed:text-foreground"
+                      onClick={() => setSize(i)}
+                    >
+                      <span
+                        className="rounded-full bg-current"
+                        style={{ width: weight * 1.8 + 1, height: weight * 1.8 + 1 }}
+                      />
+                    </button>
+                  ))
+                : null}
+            </div>
+            <div className="ms-auto flex items-center gap-0.5">
+              <Tool
+                label={gt`Undo`}
+                hint={gt`Undo` + (mac ? " (⌘Z)" : " (Ctrl+Z)")}
+                icon={Undo2}
                 disabled={!sketch.past.length}
                 onClick={() => change("undo")}
               />
-            }
-          >
-            <Undo2 />
-          </SharedTooltipTrigger>
-          <SharedTooltipTrigger
-            label={gt`Redo` + (mac ? " (⇧⌘Z)" : " (Ctrl+Shift+Z)")}
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                aria-label={gt`Redo`}
+              <Tool
+                label={gt`Redo`}
+                hint={gt`Redo` + (mac ? " (⇧⌘Z)" : " (Ctrl+Shift+Z)")}
+                icon={Redo2}
                 disabled={!sketch.future.length}
                 onClick={() => change("redo")}
               />
-            }
-          >
-            <Redo2 />
-          </SharedTooltipTrigger>
-          <SharedTooltipTrigger
-            label={gt`Clear drawing`}
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-destructive"
-                aria-label={gt`Clear drawing`}
-                disabled={!marks.length}
+              <Tool
+                label={gt`Clear drawing`}
+                icon={Trash2}
+                disabled={!drawing.bounds}
                 onClick={() => change("clear")}
               />
-            }
-          >
-            <Trash2 />
-          </SharedTooltipTrigger>
-        </div>
-      </div>
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <DrawingSurface
-          surface={surface}
-          palette={palette}
-          ink={ink}
-          thickness={weights[size]!}
-          camera={camera}
-          marks={marks}
-          update={update}
-          onAttach={attach}
-        />
-        {marks.length === 0 ? (
-          <div className="pointer-events-none absolute inset-x-5 bottom-4 text-center text-xs text-muted-foreground text-balance">
-            {hint}
-          </div>
-        ) : null}
-      </div>
-      <div className="flex shrink-0 items-center justify-between gap-1 border-t border-border/60 px-2 py-1.5">
+            </div>
+          </>
+        )}
         <div className="flex items-center">
           <SharedTooltipTrigger
-            label={gt`Zoom out`}
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                aria-label={gt`Zoom out`}
-                disabled={camera.scale <= 1 / 64}
-                onClick={() => magnify(0.8)}
-              />
-            }
-          >
-            <Minus />
-          </SharedTooltipTrigger>
-          <SharedTooltipTrigger
-            label={gt`Fit drawing`}
+            label={onAttach ? hint : gt`The chat isn't ready to accept input right now.`}
             render={
               <Button
                 size="compact"
-                variant="ghost-muted"
-                aria-label={gt`Fit drawing`}
-                onClick={() => {
-                  const rect = surface.current?.getBoundingClientRect();
-                  if (rect) update({ ...sketch, camera: fit(marks, rect) });
-                }}
+                className="mx-1"
+                disabled={!onAttach || !drawing.bounds || busy}
+                onClick={attach}
               />
             }
           >
-            <span className="min-w-9 text-center tabular-nums">
-              {Math.round(camera.scale * 100)}%
-            </span>
+            {gt`Add to chat`}
+            <CornerDownLeft className="size-3 opacity-65" />
           </SharedTooltipTrigger>
-          <SharedTooltipTrigger
-            label={gt`Zoom in`}
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                aria-label={gt`Zoom in`}
-                disabled={camera.scale >= 32}
-                onClick={() => magnify(1.25)}
-              />
-            }
-          >
-            <Plus />
-          </SharedTooltipTrigger>
+          <Tool label={gt`Hide sketchpad`} icon={ChevronDown} onClick={onHide} />
         </div>
-        <SharedTooltipTrigger
-          label={onAttach ? hint : gt`The chat isn't ready to accept input right now.`}
-          render={
-            <Button size="compact" disabled={!onAttach || !marks.length || busy} onClick={attach} />
-          }
-        >
-          {gt`Add to chat`} <CornerDownLeft className="size-3 opacity-65" />
-        </SharedTooltipTrigger>
       </div>
-    </div>
+      <div className="flex min-h-0 flex-1">
+        {outline ? (
+          <OutlineEditor
+            text={outline.text}
+            missing={outline.missing}
+            onChange={editOutline}
+            onExit={exitOutline}
+          />
+        ) : null}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col" inert={editingOutline}>
+            <DrawingSurface
+              surface={surface}
+              palette={palette}
+              tools={tools}
+              ink={ink}
+              thickness={weights[size]!}
+              camera={camera}
+              update={update}
+              onAttach={attach}
+            />
+          </div>
+          {editor ? (
+            <LabelEditor key={editor.id} editor={editor} camera={camera} focus={focus} />
+          ) : null}
+          {tools.miss || (!drawing.bounds && !outline) ? (
+            <div
+              role="status"
+              className="pointer-events-none absolute inset-x-6 bottom-12 text-center text-xs text-balance text-muted-foreground"
+            >
+              {tools.miss
+                ? gt`Draw a closed box or a line between two blocks, then try again.`
+                : hint}
+            </div>
+          ) : null}
+          <div
+            className="absolute start-2 bottom-2 flex items-center rounded-lg border bg-background/85 p-0.5"
+            onClick={(e) => {
+              if (e.detail > 0 && !editingOutline) focus();
+            }}
+          >
+            <Tool
+              label={gt`Zoom out`}
+              icon={Minus}
+              disabled={camera.scale <= 1 / 64}
+              onClick={() => magnify(0.8)}
+            />
+            <Button
+              size="compact"
+              variant="ghost-muted"
+              aria-label={gt`Fit drawing`}
+              onClick={() => {
+                const rect = surface.current?.getBoundingClientRect();
+                if (rect) update({ ...sketch, camera: fit(drawing.bounds, rect) });
+              }}
+            >
+              <span className="min-w-9 text-center tabular-nums">
+                {Math.round(camera.scale * 100)}%
+              </span>
+            </Button>
+            <Tool
+              label={gt`Zoom in`}
+              icon={Plus}
+              disabled={camera.scale >= 32}
+              onClick={() => magnify(1.25)}
+            />
+          </div>
+        </div>
+      </div>
+    </aside>
   );
 }

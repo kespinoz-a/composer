@@ -31,7 +31,6 @@ const RIGHT_PANEL_KINDS = [
   "pull-request",
   "pull-requests",
   "messenger",
-  "sketchpad",
   "subagents",
   "issue",
   "thread",
@@ -97,7 +96,6 @@ export type RightPanelSurface =
     }
   | { id: "pull-requests"; kind: "pull-requests" }
   | { id: "messenger"; kind: "messenger" }
-  | { id: "sketchpad"; kind: "sketchpad" }
   | { id: "subagents"; kind: "subagents" }
   /**
    * An issue opened in the issues list's shared panel, or beside a thread. Like `pull-request`,
@@ -365,8 +363,6 @@ const singletonSurface = (
       return { id: "files", kind };
     case "pull-requests":
       return { id: "pull-requests", kind };
-    case "sketchpad":
-      return { id: "sketchpad", kind };
     case "messenger":
       return { id: "messenger", kind };
     case "subagents":

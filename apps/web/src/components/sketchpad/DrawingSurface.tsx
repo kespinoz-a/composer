@@ -1,15 +1,9 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { useGT } from "gt-react";
 import { addStrokePoint, openStrokePath, startStroke } from "~/lib/annotationStroke";
-import {
-  changeSketch,
-  makeMarks,
-  zoom,
-  type Camera,
-  type Mark,
-  type Palette,
-  type Sketch,
-} from "./sketch";
+import { changeSketch, makeMarks, zoom, type Camera, type Palette, type Sketch } from "./sketch";
+import { DiagramLayer } from "./DiagramLayer";
+import type { DiagramTools } from "./useDiagram";
 import { appendSample, distance, type Point, type Sample } from "./stroke";
 
 type Pointer = PointerEvent<SVGSVGElement>;
@@ -46,7 +40,7 @@ interface Drawing {
 export function DrawingSurface({
   surface,
   palette,
-  marks,
+  tools,
   ink,
   thickness,
   camera,
@@ -55,7 +49,7 @@ export function DrawingSurface({
 }: {
   surface: RefObject<SVGSVGElement | null>;
   palette: Palette;
-  marks: Mark[];
+  tools: DiagramTools;
   ink: number;
   thickness: number;
   camera: Camera;
@@ -64,6 +58,10 @@ export function DrawingSurface({
 }) {
   const gt = useGT();
   const grid = useId();
+  const lastPress = useRef<{ id: string; time: number; point: Point } | null>(null);
+  const {
+    drawing: { ink: marks },
+  } = tools;
   const drawing = useRef<Drawing | null>(null);
   const live = useRef<SVGGElement>(null);
   const newPath = () => {
@@ -113,10 +111,31 @@ export function DrawingSurface({
     active.set(event.pointerId, position(rect, event.nativeEvent));
     if (active.size === 2 || event.button === 1 || grab) {
       cancel();
+      tools.cancelGesture();
       setPanning(true);
       return;
     }
     const p = sample(camera, rect, event.nativeEvent);
+    if (!tools.pen) {
+      const element = (event.target as Element).closest("[data-part]");
+      const id = element?.getAttribute("data-part");
+      const last = lastPress.current;
+      lastPress.current =
+        id && !element?.hasAttribute("data-port") ? { id, time: event.timeStamp, point: p } : null;
+      if (
+        id &&
+        lastPress.current &&
+        last?.id === id &&
+        event.timeStamp - last.time < 375 &&
+        distance(last.point, p) * camera.scale < 5
+      ) {
+        lastPress.current = null;
+        active.clear();
+        tools.editLabel(id);
+        return;
+      }
+    }
+    if (tools.begin(event.target, p, event.shiftKey)) return;
     const samples: Sample[] = [];
     appendSample(samples, p, event.timeStamp, camera.scale);
     drawing.current = {
@@ -148,6 +167,11 @@ export function DrawingSurface({
   const move = (event: Pointer) => {
     const active = pointers.current;
     if (!active.has(event.pointerId)) return;
+    if (tools.gesture) {
+      tools.moveTo(sample(camera, event.currentTarget.getBoundingClientRect(), event.nativeEvent));
+      return;
+    }
+    if (!tools.pen && !panning && !drawing.current) return;
     if (drawing.current) {
       active.set(
         event.pointerId,
@@ -169,6 +193,14 @@ export function DrawingSurface({
     const active = pointers.current;
     if (!active.delete(event.pointerId)) return;
     if (!active.size) setPanning(false);
+    if (tools.gesture) {
+      if (event.type === "pointerup")
+        tools.finish(
+          sample(camera, event.currentTarget.getBoundingClientRect(), event.nativeEvent),
+        );
+      else tools.cancelGesture();
+      return;
+    }
     const stroke = drawing.current;
     if (stroke?.id !== event.pointerId) return;
     if (event.type === "pointerup") {
@@ -189,7 +221,7 @@ export function DrawingSurface({
       className="block min-h-0 w-full flex-1 touch-none select-none outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       style={{
         backgroundColor: palette.paper,
-        cursor: panning ? "grabbing" : grab ? "grab" : "crosshair",
+        cursor: panning ? "grabbing" : grab ? "grab" : tools.pen ? "crosshair" : "default",
       }}
       onPointerDown={down}
       onPointerMove={move}
@@ -205,8 +237,19 @@ export function DrawingSurface({
         } else if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           event.stopPropagation();
-          if (!event.repeat && !drawing.current) onAttach();
-        } else if (event.key === "Escape" && drawing.current) {
+          if (!event.repeat && !drawing.current && !tools.gesture) onAttach();
+        } else if (
+          (event.key === "Delete" || event.key === "Backspace") &&
+          tools.selection.length
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          tools.erase();
+        } else if (event.key === "F2" && tools.selection[0]) {
+          event.preventDefault();
+          tools.editLabel(tools.selection[0]);
+        } else if (event.key === "Escape") {
+          tools.clearSelection();
           event.preventDefault();
           event.stopPropagation();
           cancel();
@@ -237,6 +280,7 @@ export function DrawingSurface({
       >
         <rect x="-50%" y="-50%" width="100%" height="100%" fill={`url(#${grid})`} />
         <g transform={`translate(${camera.x} ${camera.y}) scale(${camera.scale})`}>
+          <DiagramLayer tools={tools} palette={palette} />
           {marks.map((m) => (
             <path key={m.id} d={m.path} stroke={palette.colors[m.ink]} strokeWidth={m.width} />
           ))}

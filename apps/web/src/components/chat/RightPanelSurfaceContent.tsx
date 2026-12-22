@@ -38,13 +38,11 @@ import {
   loadIssueDetailPanel,
   loadPullRequestDetailPanel,
   loadThreadPullRequestsPanel,
-  loadSketchpad,
 } from "./rightPanelSurfacePreload";
 
 const PreviewPanel = lazy(() =>
   import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
 );
-const SketchpadPanel = lazy(() => trackRequiredChunkLoad(loadSketchpad));
 const DiffPanel = lazy(() => import("../DiffPanel"));
 const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
@@ -267,16 +265,6 @@ export function RightPanelSurfaceContent(props: {
           <ThreadPullRequestsPanel threadRef={threadRef} />
         </Suspense>
       );
-    case "sketchpad":
-      return visible ? (
-        <Suspense fallback={null}>
-          <SketchpadPanel
-            key={scopedThreadKey(threadRef)}
-            threadKey={scopedThreadKey(threadRef)}
-            onAttach={props.files.onAttachFile}
-          />
-        </Suspense>
-      ) : null;
     case "messenger":
       return visible ? <LinearBoardPanel threadRef={threadRef} /> : null;
     case "subagents":

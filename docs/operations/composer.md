@@ -53,9 +53,24 @@ Usage estimates how long the displayed allowance will last at two rates, the ave
 
 ## Sketchpad
 
-In a chat’s right panel, choose **+ → Sketchpad** or press **K** in the panel menu. Pick one of six colors and three pen widths. Scroll or pinch to zoom. Hold Space and drag, drag with the middle mouse button, or move two fingers together to pan. Click the zoom percentage to bring the drawing back into view.
+Click the pencil beside the paperclip. Sketchpad shares the bottom drawer with Terminal. Drag its top edge to resize it. Switching tabs keeps your shell running.
+
+Pick one of six colors and three pen widths. Scroll or pinch to zoom. Hold Space and drag, drag with the middle mouse button, or move two fingers together to pan. Click the zoom percentage to bring the drawing back into view.
 
 With the sketchpad focused, **⌘Z** steps back to a pause, corner or bend. Long sweeps unwind in sections. **⇧⌘Z** restores a section. Use Ctrl in place of ⌘ on Windows or Linux. Clearing the drawing is also undoable.
+
+Choose **Outline** to type a diagram. Each line creates a block. **Tab** moves it a column to the right and links it to its parent. Use **Shift+Tab** to move back. Put a short description after a spaced hyphen. An arrow can refer to any existing block by name without changing the layout.
+
+```text
+Input
+  Filter - Remove empty records
+    Preview -> Input
+    Archive
+```
+
+Choose **Done** to work on the canvas. Double-click a block to edit its name and description. Click a socket to grow a branch, or drag to a block to add a wire. Drag around blocks with **Select**, then choose **Group** and give the frame a name. **Arrange** tidies the layout.
+
+For a rough diagram, draw closed boxes and lines between them, then choose **Convert**. Handwriting inside a box stays attached as ink until you type a name. Unmatched strokes stay on the canvas. One undo restores the sketch.
 
 Press **Enter** on the canvas or choose **Add to chat** to attach the whole drawing to your draft, including anything outside the current view. The grid stays out of the image. Review the draft and send it when ready. Each chat keeps a separate editable sketch in this window’s session. Attach it before closing the window if you want to keep a copy.
 

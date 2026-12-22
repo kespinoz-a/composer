@@ -310,11 +310,12 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import { ArrowRightIcon, PencilLine, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
 import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { closeOpenPopups } from "../ui/open-popups";
 import { Spinner } from "../ui/spinner";
 import { useManagedPolicy } from "../../state/managedPolicy";
@@ -572,6 +573,8 @@ export interface ChatComposerProps {
   keybindings: ResolvedKeybindingsConfig;
   getShortcutContext: (eventTarget: EventTarget | null) => ShortcutMatchContext;
   terminalOpen: boolean;
+  sketchpadOpen?: boolean;
+  onToggleSketchpad?: (() => void) | undefined;
   gitCwd: string | null;
   pullRequestProjectId: ProjectId | null;
   pullRequestRepository: string | null;
@@ -5332,7 +5335,28 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     "hidden sm:flex",
                 )}
               >
-                {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {composerAttachButton ? (
+                  <div className="me-2 flex items-center gap-0.5">
+                    {composerAttachButton}
+                    {props.onToggleSketchpad && (
+                      <SharedTooltipTrigger
+                        label={gt`Sketchpad`}
+                        render={
+                          <Button
+                            type="button"
+                            variant={props.sketchpadOpen ? "secondary" : "ghost-muted"}
+                            size="icon-sm"
+                            aria-label={gt`Toggle sketchpad`}
+                            aria-pressed={props.sketchpadOpen}
+                            onClick={props.onToggleSketchpad}
+                          />
+                        }
+                      >
+                        <PencilLine />
+                      </SharedTooltipTrigger>
+                    )}
+                  </div>
+                ) : null}
                 {props.usage &&
                 keys.length === 0 &&
                 pendingUserInputs.length === 0 &&

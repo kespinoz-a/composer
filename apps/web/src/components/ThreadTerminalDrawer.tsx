@@ -41,7 +41,6 @@ import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import {
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useEffect,
   useContext,
@@ -81,11 +80,7 @@ import {
   terminalDeleteShortcutData,
   terminalNavigationShortcutData,
 } from "../keybindings";
-import {
-  DEFAULT_THREAD_TERMINAL_HEIGHT,
-  MAX_TERMINALS_PER_GROUP,
-  type ThreadTerminalGroup,
-} from "../types";
+import { MAX_TERMINALS_PER_GROUP, type ThreadTerminalGroup } from "../types";
 import { readLocalApi } from "~/localApi";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { confirmTerminalClose } from "~/lib/terminalCloseConfirm";
@@ -105,7 +100,7 @@ import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
 import { terminalInputWriter } from "./terminal/terminalInputWriter";
 import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
-import { observeResize } from "../lib/observeResize";
+
 import { threadShortcutContext } from "./Sidebar.logic";
 import {
   consumePendingTerminalFocus,
@@ -118,54 +113,9 @@ import {
   resolveTerminalFontSizePreference,
   TYPOGRAPHY_ADVANCED_STORAGE_KEY,
 } from "../appearanceFonts";
-import { isPressMove } from "~/lib/pressPointer";
-
-const MIN_DRAWER_HEIGHT = 180;
-const MAX_DRAWER_HEIGHT_RATIO = 0.75;
-
-interface DrawerLayout {
-  viewportHeight: number;
-  chatColumnHeight?: number;
-  headerHeight?: number;
-  composerHeight?: number;
-}
-
-function resolveTerminalDrawerMaxHeight(input: DrawerLayout): number {
-  const windowCap = Math.max(
-    MIN_DRAWER_HEIGHT,
-    Math.floor(input.viewportHeight * MAX_DRAWER_HEIGHT_RATIO),
-  );
-  if (input.chatColumnHeight === undefined) return windowCap;
-  // The composer overlays the timeline, so flex layout cannot reserve its
-  // height; without this cap a tall drawer pushes it into the header.
-  return Math.min(
-    windowCap,
-    Math.max(0, input.chatColumnHeight - (input.headerHeight ?? 0) - (input.composerHeight ?? 0)),
-  );
-}
-
-const DRAG_HEIGHT_PROPERTY = "--terminal-drawer-drag-height";
-
-function clampDrawerHeight(height: number, maxHeight: number): number {
-  const safeHeight = Number.isFinite(height) ? height : DEFAULT_THREAD_TERMINAL_HEIGHT;
-  return Math.min(Math.max(Math.round(safeHeight), MIN_DRAWER_HEIGHT), maxHeight);
-}
-
-function chatColumnOf(drawer: HTMLElement | null): HTMLElement | null {
-  return drawer?.closest<HTMLElement>("[data-chat-column]") ?? null;
-}
-
-function readDrawerLayout(column: HTMLElement | null): Omit<DrawerLayout, "composerHeight"> {
-  // The drawer's own window: a thread pop-out has its own height.
-  const view = column?.ownerDocument.defaultView ?? (typeof window === "undefined" ? null : window);
-  const viewportHeight = view?.innerHeight ?? 0;
-  if (!column) return { viewportHeight };
-  return {
-    viewportHeight,
-    chatColumnHeight: column.clientHeight,
-    headerHeight: column.querySelector<HTMLElement>("[data-chat-header]")?.offsetHeight ?? 0,
-  };
-}
+import { useTerminalUiStateStore } from "~/terminalUiStateStore";
+import { useDrawerSize } from "./chat/useDrawerSize";
+import { DrawerTabs } from "./chat/DrawerTabs";
 
 function writeSystemMessage(
   terminal: Pick<GhosttyTerminalSurface, "write">,
@@ -1793,21 +1743,6 @@ export default function ThreadTerminalDrawer({
     false,
     Schema.Boolean,
   );
-  const drawerRef = useRef<HTMLElement | null>(null);
-  const [drawerLayout, setDrawerLayout] = useState(() => readDrawerLayout(null));
-  const maxDrawerHeight = resolveTerminalDrawerMaxHeight({ ...drawerLayout, composerHeight });
-  const drawerHeight = clampDrawerHeight(height, maxDrawerHeight);
-  // A drag only writes the drawer's style; the store hears the height once, at
-  // pointerup. The custom property outranks the rendered height while it is set.
-  const resizeStateRef = useRef<{
-    pointerId: number;
-    pointerType: string;
-    startY: number;
-    startHeight: number;
-    height: number;
-    drawer: HTMLElement | null;
-  } | null>(null);
-
   const normalizedTerminalIds = (() => {
     const normalizedIds: string[] = [];
     const seen = new Set<string>();
@@ -1996,110 +1931,24 @@ export default function ThreadTerminalDrawer({
     });
   };
 
-  const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    resizeStateRef.current = {
-      pointerId: event.pointerId,
-      pointerType: event.pointerType,
-      startY: event.clientY,
-      startHeight: drawerHeight,
-      height: drawerHeight,
-      drawer: event.currentTarget.parentElement,
-    };
-  };
-
-  const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const resizeState = resizeStateRef.current;
-    if (!resizeState || !isPressMove(resizeState, event)) return;
-    event.preventDefault();
-    const clampedHeight = clampDrawerHeight(
-      resizeState.startHeight + (resizeState.startY - event.clientY),
-      maxDrawerHeight,
-    );
-    if (clampedHeight === resizeState.height) {
-      return;
-    }
-    resizeState.height = clampedHeight;
-    resizeState.drawer?.style.setProperty(DRAG_HEIGHT_PROPERTY, `${clampedHeight}px`);
-  };
-
-  const handleResizePointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const resizeState = resizeStateRef.current;
-    if (!resizeState || resizeState.pointerId !== event.pointerId) return;
-    resizeStateRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    resizeState.drawer?.style.removeProperty(DRAG_HEIGHT_PROPERTY);
-    // A drag that ends where it started keeps the stored preference, which may
-    // be taller than the capped height the drag started from.
-    if (resizeState.height === resizeState.startHeight || resizeState.height === height) return;
-    onHeightChange(resizeState.height);
-  };
-
-  const drawerLayoutRef = useRef(drawerLayout);
-  const updateDrawerLayout = useEffectEvent(
-    (column: HTMLElement | null, source: "window" | "column") => {
-      const layout = readDrawerLayout(column);
-      const previous = drawerLayoutRef.current;
-      const heightBudgetChanged =
-        layout.viewportHeight !== previous.viewportHeight ||
-        layout.chatColumnHeight !== previous.chatColumnHeight ||
-        layout.headerHeight !== previous.headerHeight;
-      // The column also reports width-only changes, such as every frame of a
-      // right panel drag; the surface refits itself for those.
-      if (!heightBudgetChanged && source === "column") return;
-      drawerLayoutRef.current = layout;
-      const resizeState = resizeStateRef.current;
-      if (resizeState) {
-        const liveHeight = clampDrawerHeight(
-          resizeState.height,
-          resolveTerminalDrawerMaxHeight({ ...layout, composerHeight }),
-        );
-        if (liveHeight !== resizeState.height) {
-          resizeState.height = liveHeight;
-          resizeState.drawer?.style.setProperty(DRAG_HEIGHT_PROPERTY, `${liveHeight}px`);
-        }
-      }
-      if (heightBudgetChanged) setDrawerLayout(layout);
-    },
+  const { drawerRef, resizeHandle, style } = useDrawerSize({
+    height,
+    composerHeight,
+    onHeightChange,
+    visible,
+    isPanel,
+  });
+  const header = isPanel ? null : (
+    <>
+      {resizeHandle}
+      <div className="flex h-11 shrink-0 items-center border-b border-border/60 px-2">
+        <DrawerTabs
+          active="terminal"
+          onSketchpad={() => useTerminalUiStateStore.getState().setSketchpadOpen(threadRef, true)}
+        />
+      </div>
+    </>
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the drawer before visible paint and observes window and chat column resizes while visible
-  useLayoutEffect(() => {
-    if (!visible) {
-      return;
-    }
-    // The column and window may have resized while the drawer was hidden and
-    // not listening, so measure before the first visible paint.
-    const column = isPanel ? null : chatColumnOf(drawerRef.current);
-    const onWindowResize = () => updateDrawerLayout(column, "window");
-    onWindowResize();
-    const header = column?.querySelector<HTMLElement>("[data-chat-header]");
-    const stopObserving = column
-      ? observeResize(header ? [column, header] : column, () =>
-          updateDrawerLayout(column, "column"),
-        )
-      : undefined;
-    view.addEventListener("resize", onWindowResize);
-    return () => {
-      stopObserving?.();
-      view.removeEventListener("resize", onWindowResize);
-    };
-  }, [isPanel, visible, view]);
-
-  const resizeHandle = isPanel ? null : (
-    <div
-      className="absolute inset-x-0 top-0 z-20 h-1.5 cursor-row-resize touch-none any-pointer-coarse:h-4"
-      onPointerDown={handleResizePointerDown}
-      onPointerMove={handleResizePointerMove}
-      onPointerUp={handleResizePointerEnd}
-      onPointerCancel={handleResizePointerEnd}
-      onLostPointerCapture={handleResizePointerEnd}
-    />
-  );
-
   const drawerClassName = cn(
     "relative flex min-w-0 flex-col overflow-hidden bg-background",
     isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-foreground/17",
@@ -2113,9 +1962,9 @@ export default function ThreadTerminalDrawer({
         data-thread-terminal-drawer
         data-terminal-owner={isPanel ? "right-panel" : "drawer"}
         className={drawerClassName}
-        style={isPanel ? undefined : { height: `var(${DRAG_HEIGHT_PROPERTY}, ${drawerHeight}px)` }}
+        style={style}
       >
-        {resizeHandle}
+        {header}
         {hideTerminalButton && (
           <FloatingTerminalToolbar>{hideTerminalButton}</FloatingTerminalToolbar>
         )}
@@ -2143,9 +1992,9 @@ export default function ThreadTerminalDrawer({
       data-thread-terminal-drawer
       data-terminal-owner={isPanel ? "right-panel" : "drawer"}
       className={drawerClassName}
-      style={isPanel ? undefined : { height: `var(${DRAG_HEIGHT_PROPERTY}, ${drawerHeight}px)` }}
+      style={style}
     >
-      {resizeHandle}
+      {header}
 
       {!hasTerminalSidebar && (
         <FloatingTerminalToolbar>

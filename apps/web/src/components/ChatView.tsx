@@ -99,6 +99,7 @@ import {
   AuthSourceControlWriteScope,
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
+  AuthTerminalReadScope,
   missingWorkspacePath,
   WORKSPACE_MISSING_ERROR_CODE,
   type AssistantCitation,
@@ -175,6 +176,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  lazy,
+  Suspense,
 } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
@@ -468,6 +471,7 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
+import { trackRequiredChunkLoad } from "../lib/chunkReloadGuard";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
@@ -493,6 +497,9 @@ import {
   makeThreadErrorSetter,
 } from "./ChatView.logic";
 
+const SketchpadPanel = lazy(() =>
+  trackRequiredChunkLoad(() => import("./sketchpad/SketchpadPanel")),
+);
 const EMPTY_PROVIDERS: ServerProvider[] = [];
 const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
   "preparing",
@@ -630,6 +637,7 @@ export default function ChatView(props: ChatViewProps) {
     selectShellWorktreePath,
   );
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const canReadTerminal = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
   const handleNewThread = useNewThreadHandler();
@@ -2323,6 +2331,15 @@ export default function ChatView(props: ChatViewProps) {
 
   const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
     useComposerFocus(composerRef);
+  const sketchpadOpen = Boolean(terminalUiState.sketchpadOpen);
+  const toggleSketchpad = useStableCallback(() => {
+    useTerminalUiStateStore.getState().setSketchpadOpen(routeThreadRef, !sketchpadOpen);
+    if (sketchpadOpen) scheduleComposerFocusStable();
+  });
+  const resizeSketchpad = useStableCallback((height: number) =>
+    useTerminalUiStateStore.getState().setTerminalHeight(routeThreadRef, height),
+  );
+
   const canInterruptRunningThread =
     canOperateThread && deriveCanInterruptRunningThread(activeThread !== undefined, activeRuntime);
   const onInterrupt = async () => {
@@ -2966,7 +2983,6 @@ export default function ChatView(props: ChatViewProps) {
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
     addSubagentsSurfaceStable,
-    openSketchpad,
     openLinearBoard,
     closePreviewPanelStable,
     copyRightPanelFilePathStable,
@@ -3455,6 +3471,12 @@ export default function ChatView(props: ChatViewProps) {
         queuedRunsControlRef.current?.editLatest(event.repeat) === true,
       "thread.stop": ({ event }) => {
         if (!canInterruptRunningThread) return false;
+        if (
+          event.key === "Escape" &&
+          sketchpadOpen &&
+          (event.target as Element | null)?.closest?.("[data-sketchpad]")
+        )
+          return false;
         // Leave Escape to dictation while it runs.
         if (
           event.key === "Escape" &&
@@ -4116,8 +4138,8 @@ export default function ChatView(props: ChatViewProps) {
     />
   ) : null;
   const panelToggleControlProps = {
-    terminalAvailable: activeProject !== null,
-    terminalOpen: terminalUiState.terminalOpen,
+    terminalAvailable: activeProject !== null || sketchpadOpen,
+    terminalOpen: terminalUiState.terminalOpen || sketchpadOpen,
     terminalShortcutLabel: shortcutLabelForCommand(keybindings, "terminal.toggle"),
     threadPanelOpen,
     threadPanelPresentation,
@@ -4126,7 +4148,7 @@ export default function ChatView(props: ChatViewProps) {
     rightPanelAvailable: activeProject !== null,
     rightPanelOpen,
     rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
-    onToggleTerminal: toggleTerminalVisibilityStable,
+    onToggleTerminal: sketchpadOpen ? toggleSketchpad : toggleTerminalVisibilityStable,
     onToggleThreadPanel: toggleThreadPanelStable,
     onToggleRightPanel: toggleRightPanelStable,
   } satisfies PanelLayoutControlsProps;
@@ -4608,6 +4630,8 @@ export default function ChatView(props: ChatViewProps) {
                                 keybindings={keybindings}
                                 getShortcutContext={getShortcutContextStable}
                                 terminalOpen={Boolean(terminalUiState.terminalOpen)}
+                                sketchpadOpen={sketchpadOpen}
+                                onToggleSketchpad={embedded ? undefined : toggleSketchpad}
                                 gitCwd={gitCwd}
                                 pullRequestProjectId={
                                   supportsPullRequests ? (activeProject?.id ?? null) : null
@@ -4875,6 +4899,7 @@ export default function ChatView(props: ChatViewProps) {
 
         {embedded ? null : (
           <ChatTerminalDrawers
+            sketchpadOpen={sketchpadOpen}
             activeThreadKey={activeThreadKey}
             activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
             composerHeight={composerReservedHeight}
@@ -4889,6 +4914,24 @@ export default function ChatView(props: ChatViewProps) {
             onAddTerminalContext={addTerminalContextToDraftStable}
           />
         )}
+        {sketchpadOpen && !embedded ? (
+          <Suspense fallback={null}>
+            <SketchpadPanel
+              key={routeThreadKey}
+              threadKey={routeThreadKey}
+              height={terminalUiState.terminalHeight}
+              composerHeight={composerReservedHeight}
+              onHeightChange={resizeSketchpad}
+              onHide={toggleSketchpad}
+              onOpenTerminal={
+                activeProject && activeThreadRef && (canOperateTerminal || canReadTerminal)
+                  ? toggleTerminalVisibilityStable
+                  : undefined
+              }
+              onAttach={canAttachPreviewFile ? onAttachPreviewFile : undefined}
+            />
+          </Suspense>
+        ) : null}
         {activeThreadRef && !embedded && !backgroundThread && !poppedOut ? (
           <QueueDestination thread={activeThreadRef} title={activeThread.title} />
         ) : null}
@@ -4961,7 +5004,6 @@ export default function ChatView(props: ChatViewProps) {
           onAddTerminal={addTerminalSurfaceStable}
           onAddDiff={addDiffSurfaceStable}
           onAddFiles={addFilesSurfaceStable}
-          onAddSketchpad={openSketchpad}
           onAddLinearBoard={openLinearBoard}
           onAddPullRequest={addPullRequestSurfaceStable}
           onAddPullRequests={addPullRequestsSurfaceStable}

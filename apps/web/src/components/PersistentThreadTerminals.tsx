@@ -206,7 +206,11 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
     onAddTerminalContext(selection);
   };
 
-  if (!project || (!terminalUiState.terminalOpen && !active) || !cwd) {
+  if (
+    !project ||
+    (!terminalUiState.terminalOpen && !terminalUiState.sketchpadOpen && !active) ||
+    !cwd
+  ) {
     return null;
   }
 

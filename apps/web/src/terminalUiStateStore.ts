@@ -12,6 +12,7 @@ import {
 
 interface ThreadTerminalUiState {
   terminalOpen: boolean;
+  sketchpadOpen?: true;
   terminalHeight: number;
   terminalIds: string[];
   activeTerminalId: string;
@@ -163,6 +164,7 @@ function threadTerminalUiStateEqual(
   right: ThreadTerminalUiState,
 ): boolean {
   return (
+    left.sketchpadOpen === right.sketchpadOpen &&
     left.terminalOpen === right.terminalOpen &&
     left.terminalHeight === right.terminalHeight &&
     left.activeTerminalId === right.activeTerminalId &&
@@ -209,6 +211,7 @@ function normalizeThreadTerminalUiState(state: ThreadTerminalUiState): ThreadTer
 
   const normalized: ThreadTerminalUiState = {
     terminalOpen: state.terminalOpen,
+    ...(!state.terminalOpen && state.sketchpadOpen ? { sketchpadOpen: true as const } : {}),
     terminalHeight:
       Number.isFinite(state.terminalHeight) && state.terminalHeight > 0
         ? state.terminalHeight
@@ -345,7 +348,7 @@ function setThreadTerminalOpen(state: ThreadTerminalUiState, open: boolean): Thr
     return upsertTerminalIntoGroups(normalized, DEFAULT_THREAD_TERMINAL_ID, "new");
   }
   if (normalized.terminalOpen === open) return normalized;
-  return { ...normalized, terminalOpen: open };
+  return normalizeThreadTerminalUiState({ ...normalized, terminalOpen: open });
 }
 
 function setThreadTerminalHeight(
@@ -409,6 +412,12 @@ function closeThreadTerminal(
 
   const remainingTerminalIds = normalized.terminalIds.filter((id) => id !== terminalId);
   if (remainingTerminalIds.length === 0) {
+    if (normalized.sketchpadOpen)
+      return {
+        ...createDefaultThreadTerminalUiState(),
+        sketchpadOpen: true,
+        terminalHeight: normalized.terminalHeight,
+      };
     return createDefaultThreadTerminalUiState();
   }
 
@@ -440,8 +449,7 @@ function closeThreadTerminal(
     fallbackGroupId(nextActiveTerminalId);
 
   return normalizeThreadTerminalUiState({
-    terminalOpen: normalized.terminalOpen,
-    terminalHeight: normalized.terminalHeight,
+    ...normalized,
     terminalIds: remainingTerminalIds,
     activeTerminalId: nextActiveTerminalId,
     terminalGroups,
@@ -588,6 +596,7 @@ interface TerminalUiStateStoreState {
   serverObservationsByThreadKey: Record<string, TerminalServerObservation>;
   terminalUiStateByThreadKey: Record<string, ThreadTerminalUiState>;
   suppressedTerminalIdsByThreadKey: Record<string, string[]>;
+  setSketchpadOpen: (threadRef: ScopedThreadRef, open: boolean) => void;
   setTerminalOpen: (threadRef: ScopedThreadRef, open: boolean) => void;
   setTerminalHeight: (threadRef: ScopedThreadRef, height: number) => void;
   splitTerminal: (threadRef: ScopedThreadRef, terminalId: string) => void;
@@ -692,6 +701,12 @@ export const useTerminalUiStateStore = create<TerminalUiStateStoreState>()(
         terminalUiStateByThreadKey: {},
         serverObservationsByThreadKey: {},
         suppressedTerminalIdsByThreadKey: {},
+        setSketchpadOpen: (threadRef, open) =>
+          updateTerminal(threadRef, (state) => {
+            if (open) return { ...state, terminalOpen: false, sketchpadOpen: true };
+            const { sketchpadOpen: _pad, ...rest } = state;
+            return rest;
+          }),
         setTerminalOpen: (threadRef, open) => {
           const terminalState = selectThreadTerminalUiState(
             get().terminalUiStateByThreadKey,

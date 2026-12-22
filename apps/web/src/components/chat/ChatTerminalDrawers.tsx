@@ -24,6 +24,7 @@ import {
 
 interface ChatTerminalDrawersProps {
   readonly activeThreadKey: string | null;
+  readonly sketchpadOpen: boolean;
   readonly activeTerminalOpen: boolean;
   readonly composerHeight: number;
   readonly launchContext: PersistentTerminalLaunchContext | null;
@@ -48,7 +49,10 @@ export function ChatTerminalDrawers(props: ChatTerminalDrawersProps) {
     useShallow((state) =>
       Object.entries(state.terminalUiStateByThreadKey).flatMap(
         ([nextThreadKey, nextTerminalUiState]) =>
-          nextTerminalUiState.terminalOpen ? [nextThreadKey] : [],
+          nextTerminalUiState.terminalOpen ||
+          (nextTerminalUiState.sketchpadOpen && nextTerminalUiState.terminalIds.length)
+            ? [nextThreadKey]
+            : [],
       ),
     ),
   );
@@ -83,7 +87,7 @@ export function ChatTerminalDrawers(props: ChatTerminalDrawersProps) {
   const reconciledMountedTerminalThreadKeys = reconcileMountedTerminalThreadIds({
     currentThreadIds: mountedTerminalThreadKeys,
     openThreadIds: existingOpenTerminalThreadKeys,
-    activeThreadId: activeThreadKey,
+    activeThreadId: props.sketchpadOpen ? null : activeThreadKey,
     activeThreadTerminalOpen: activeTerminalDrawerPresence.present,
     maxHiddenThreadCount: MAX_HIDDEN_MOUNTED_TERMINAL_THREADS,
   });
@@ -105,7 +109,7 @@ export function ChatTerminalDrawers(props: ChatTerminalDrawersProps) {
       key={mountedThreadKey}
       threadRef={mountedThreadRef}
       threadId={mountedThreadRef.threadId}
-      active={mountedThreadKey === activeThreadKey}
+      active={mountedThreadKey === activeThreadKey && !props.sketchpadOpen}
       composerHeight={mountedThreadKey === activeThreadKey ? props.composerHeight : 0}
       launchContext={mountedThreadKey === activeThreadKey ? props.launchContext : null}
       onTerminalOpenChange={props.onTerminalOpenChange}

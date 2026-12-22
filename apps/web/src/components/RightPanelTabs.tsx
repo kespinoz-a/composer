@@ -5,7 +5,6 @@ import { contextMenuSourceOf } from "../contextMenuSource";
 import {
   preloadPullRequestDetailPanel,
   preloadRightPanelSurface,
-  preloadSketchpad,
   preloadThreadPullRequestsPanel,
 } from "./chat/rightPanelSurfacePreload";
 import type { MessageResolver } from "../i18n/messages";
@@ -56,7 +55,6 @@ import {
   Files,
   Globe2,
   MessagesSquare,
-  PencilLine,
   Plus,
   TerminalSquare,
   Volume2Icon,
@@ -183,7 +181,6 @@ export interface RightPanelTabsProps {
   onAddTerminal: () => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
-  onAddSketchpad?: (() => void) | undefined;
   onAddLinearBoard?: (() => void) | undefined;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
@@ -371,38 +368,6 @@ function SurfaceMenuItem(props: {
   return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
 }
 
-function drawingAndBoardActions(
-  props: Pick<RightPanelTabsProps, "onAddLinearBoard" | "onAddSketchpad">,
-) {
-  return [
-    ...(props.onAddSketchpad
-      ? [
-          {
-            label: msg("Sketchpad"),
-            icon: PencilLine,
-            shortcut: "K",
-            available: true,
-            disabledReason: "",
-            onPreload: preloadSketchpad,
-            onClick: props.onAddSketchpad,
-          },
-        ]
-      : []),
-    ...(props.onAddLinearBoard
-      ? [
-          {
-            label: msg("Linear board"),
-            icon: LinearIcon,
-            shortcut: "G",
-            available: true,
-            disabledReason: "",
-            onClick: props.onAddLinearBoard,
-          },
-        ]
-      : []),
-  ] as const;
-}
-
 function RightPanelEmptyState(props: {
   open: boolean;
   onAddBrowser: () => void;
@@ -411,7 +376,6 @@ function RightPanelEmptyState(props: {
   onAddTerminal: () => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
-  onAddSketchpad?: (() => void) | undefined;
   onAddLinearBoard?: (() => void) | undefined;
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
@@ -495,7 +459,18 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
-    ...drawingAndBoardActions(props),
+    ...(props.onAddLinearBoard
+      ? [
+          {
+            label: msg("Linear board"),
+            icon: LinearIcon,
+            shortcut: "G",
+            available: true,
+            disabledReason: "",
+            onClick: props.onAddLinearBoard,
+          },
+        ]
+      : []),
     ...(props.onAddSubagents
       ? [
           {
@@ -721,8 +696,6 @@ function surfaceTitle(
       return `#${surface.number}`;
     case "pull-requests":
       return resolve(msg("Linked items"));
-    case "sketchpad":
-      return resolve(msg("Sketchpad"));
     case "messenger":
       return resolve(msg("Linear board"));
     case "subagents":
@@ -829,8 +802,6 @@ function SurfaceIcon({
       );
     case "pull-requests":
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
-    case "sketchpad":
-      return <PencilLine className="size-3 shrink-0" />;
     case "messenger":
       return <LinearIcon className="size-3 shrink-0" />;
     case "subagents":
@@ -1469,7 +1440,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.device),
       onClick: props.onAddDevice,
     },
-    ...drawingAndBoardActions(props),
+    ...(props.onAddLinearBoard
+      ? [
+          {
+            label: msg("Linear board"),
+            icon: LinearIcon,
+            shortcut: "G",
+            available: true,
+            disabledReason: "",
+            onClick: props.onAddLinearBoard,
+          },
+        ]
+      : []),
     ...(props.onAddSubagents
       ? [
           {
@@ -2036,7 +2018,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddTerminal={props.onAddTerminal}
             onAddDiff={props.onAddDiff}
             onAddFiles={props.onAddFiles}
-            onAddSketchpad={props.onAddSketchpad}
             onAddLinearBoard={props.onAddLinearBoard}
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
