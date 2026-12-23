@@ -35,6 +35,7 @@ import { isMacPlatform } from "~/lib/utils";
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
+import { ButtonGroup, ButtonGroupSeparator } from "../ui/group";
 import { DrawerTabs } from "../chat/DrawerTabs";
 import { useDrawerSize } from "../chat/useDrawerSize";
 import { DrawingSurface } from "./DrawingSurface";
@@ -272,8 +273,8 @@ export default function SketchpadPanel({
             <Button size="compact" onClick={() => exitOutline(false)}>{gt`Done`}</Button>
           </div>
         ) : (
-          <>
-            <div className="flex flex-1 flex-wrap items-center justify-center gap-0.5 @max-[60rem]/pad:order-1 @max-[60rem]/pad:basis-44 @max-[60rem]/pad:justify-start">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 @max-[60rem]/pad:order-1 @max-[60rem]/pad:basis-full">
+            <div className="flex flex-1 flex-wrap items-center justify-center gap-0.5 @max-[60rem]/pad:justify-start">
               <Tool
                 label={gt`Pen`}
                 icon={PencilLine}
@@ -313,7 +314,7 @@ export default function SketchpadPanel({
                 <Tool label={gt`Delete selection`} icon={X} onClick={tools.erase} />
               ) : null}
             </div>
-            <div className="flex items-center gap-0.5 @max-[60rem]/pad:order-2 @max-[36rem]/pad:order-3 @max-[36rem]/pad:basis-full @max-[36rem]/pad:justify-between">
+            <div className="flex items-center gap-0.5 @max-[36rem]/pad:order-1 @max-[36rem]/pad:basis-full @max-[36rem]/pad:justify-between">
               {palette.colors.map((color, i) => (
                 <button
                   key={color}
@@ -347,7 +348,7 @@ export default function SketchpadPanel({
                   ))
                 : null}
             </div>
-            <div className="ms-auto flex items-center gap-0.5 @max-[60rem]/pad:order-2">
+            <div className="ms-auto flex items-center gap-0.5">
               <Tool
                 label={gt`Undo`}
                 hint={gt`Undo` + (mac ? " (⌘Z)" : " (Ctrl+Z)")}
@@ -369,44 +370,52 @@ export default function SketchpadPanel({
                 onClick={() => change("clear")}
               />
             </div>
-          </>
+          </div>
         )}
-        <div className="flex items-center @max-[60rem]/pad:ms-auto">
-          <SharedTooltipTrigger
-            label={copyLabel}
-            render={
-              <Button
-                ref={copyRef}
-                size="icon-xs"
-                variant="ghost-muted"
-                aria-label={copyLabel}
-                disabled={!drawing.bounds}
-                onClick={() =>
-                  copyPngToClipboard(
-                    () => exportSketch(drawing, palette, gt`Failed to copy image`),
-                    undefined,
-                  )
-                }
-              />
-            }
-          >
-            {isCopied ? <CheckIcon className="size-3.5 text-success" /> : <CopyIcon />}
-          </SharedTooltipTrigger>
-          <SharedTooltipTrigger
-            label={onAttach ? hint : gt`The chat isn't ready to accept input right now.`}
-            render={
-              <Button
-                size="compact"
-                className="mx-1"
-                aria-label={gt`Add to chat`}
-                disabled={!onAttach || !drawing.bounds || busy}
-                onClick={attach}
-              />
-            }
-          >
-            <span className="@max-[29rem]/pad:hidden">{gt`Add to chat`}</span>
-            <CornerDownLeft className="size-3.5" />
-          </SharedTooltipTrigger>
+        <div className="flex items-center gap-1 @max-[60rem]/pad:ms-auto">
+          <ButtonGroup>
+            <SharedTooltipTrigger
+              label={copyLabel}
+              render={
+                <Button
+                  ref={copyRef}
+                  size="compact"
+                  variant="outline"
+                  aria-label={copyLabel}
+                  disabled={!drawing.bounds}
+                  onClick={() =>
+                    copyPngToClipboard(
+                      () => exportSketch(drawing, palette, gt`Failed to copy image`),
+                      undefined,
+                    )
+                  }
+                />
+              }
+            >
+              {isCopied ? (
+                <CheckIcon className="size-3.5 text-success" />
+              ) : (
+                <CopyIcon className="size-3.5" />
+              )}
+              {gt`Copy`}
+            </SharedTooltipTrigger>
+            <ButtonGroupSeparator />
+            <SharedTooltipTrigger
+              label={onAttach ? hint : gt`The chat isn't ready to accept input right now.`}
+              render={
+                <Button
+                  size="compact"
+                  variant="outline"
+                  aria-label={gt`Add to chat`}
+                  disabled={!onAttach || !drawing.bounds || busy}
+                  onClick={attach}
+                />
+              }
+            >
+              {gt`Add to chat`}
+              <CornerDownLeft className="size-3.5" />
+            </SharedTooltipTrigger>
+          </ButtonGroup>
           <Tool label={gt`Hide sketchpad`} icon={ChevronDown} onClick={onHide} />
         </div>
       </div>
