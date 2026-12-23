@@ -45,6 +45,8 @@ When the right panel fits beside the chat, it and Thread details keep their open
 
 Use ⌘Enter from the composer, conversation or sidebar to send and open the next unsent draft, then the first unread thread when there are no other drafts. With an empty composer the same shortcut advances without sending anything. A new chat shows zero context until the provider reports usage. When there are no unread threads, repeat it to walk through idle agents. Adjust **Settings → Appearance → Agent flash duration** to change how long the destination appears. Set the slider to zero to turn it off.
 
+Settling a thread plays a sound. Pick another, or turn it off, in **Settings → General → Settle sound**. Drop, Home, Bowl and Glass climb in pitch as you settle several in a row.
+
 Choose **Settings → Appearance → Character style → Quarry** for grayscale machined parts, or **Marble** for classical stone that bends, pours and comes apart. Each keeps its own assignments, so switching back restores the previous characters. **Enable legacy shapes** temporarily overrides the style with the original sixteen characters.
 
 Each character has its own move while its agent works, and painted characters blink and look around as they go. The loops are drawn in a worker the first time a character works, so no motion assets ship for the painted styles. Quarry and Marble play prerendered loops from `apps/web/src/assets/quarry-motion` and `marble-motion`. After changing a painted sheet, run `node scripts/generate-character-metrics.ts` so the eyes stay in place. With reduced motion turned on, working characters hold still beside two small marks.

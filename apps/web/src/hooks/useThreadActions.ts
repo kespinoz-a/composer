@@ -48,6 +48,7 @@ import {
 } from "../lib/archivedThreadsState";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { announce } from "../lib/announce";
+import { playSettleSound } from "../lib/settleSound";
 import { readLocalApi } from "../localApi";
 import {
   readDelegatedUnderParent,
@@ -1013,6 +1014,8 @@ export function useThreadActions() {
         ),
       );
     }
+    // Sound belongs to the press, not the reply: a remote machine can take a moment to answer.
+    playSettleSound();
     const resolved = resolveThreadTarget(target);
     const nowIso = new Date().toISOString();
     const wokeAt = resolved ? threadWokeAt(resolved.thread, { now: nowIso }) : null;

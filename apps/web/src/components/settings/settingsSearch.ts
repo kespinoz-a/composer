@@ -908,6 +908,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("airplane sound agent notification input approval alert")],
   },
   {
+    id: "settle-sound",
+    title: msg("Settle sound"),
+    to: "/settings/general",
+    searchTerms: [msg("noise audio thread done finish mute")],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",

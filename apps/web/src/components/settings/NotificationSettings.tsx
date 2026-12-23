@@ -14,6 +14,12 @@ import {
   selectedSeatbeltChime,
   unlockNotificationAudio,
 } from "../../threadNotifications";
+import {
+  previewSettleSound,
+  type SettleSound,
+  settleSounds,
+  useSettleSound,
+} from "../../lib/settleSound";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsRow } from "./settingsLayout";
@@ -80,6 +86,67 @@ export function SeatbeltChimeSettings() {
               {SeatbeltChime.literals.map((value) => (
                 <SelectItem key={value} hideIndicator value={value}>
                   {label(value)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
+      }
+    />
+  );
+}
+
+const settleSoundLabels = {
+  off: NOTIFICATION_MODE_LABELS.off,
+  stone: msg("Stone"),
+  drop: msg({ context: "sound name, a drop of water" })`Drop`,
+  home: msg({ context: "sound name, a melody landing on its key note" })`Home`,
+  coin: msg("Coin"),
+  column: msg({ context: "sound name, a stone column" })`Column`,
+  latch: msg("Latch"),
+  book: msg({ context: "sound name, a book closing" })`Book`,
+  pencil: msg("Pencil"),
+  bowl: msg("Bowl"),
+  glass: msg("Glass"),
+} satisfies Record<SettleSound, string | Msg>;
+
+export function SettleSoundSettings() {
+  const gt = useGT();
+  const m = useMessages();
+  const setting = useSearchableSetting()("settle-sound");
+  const [sound, setSound] = useSettleSound();
+  return (
+    <SettingsRow
+      {...setting}
+      devicePreference
+      description={gt`Play a sound when you settle a thread.`}
+      control={
+        <div className="flex w-full items-center gap-2">
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            disabled={sound === "off"}
+            aria-label={gt`Preview settle sound`}
+            title={gt`Preview settle sound`}
+            onClick={() => previewSettleSound(sound)}
+          >
+            <Volume2Icon />
+          </Button>
+          <Select
+            value={sound}
+            onValueChange={(value) => {
+              if (value === null) return;
+              setSound(value);
+              previewSettleSound(value);
+            }}
+          >
+            <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={setting.title}>
+              <SelectValue>{m(settleSoundLabels[sound])}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {settleSounds.map((value) => (
+                <SelectItem key={value} hideIndicator value={value}>
+                  {m(settleSoundLabels[value])}
                 </SelectItem>
               ))}
             </SelectPopup>
