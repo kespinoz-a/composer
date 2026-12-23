@@ -49,8 +49,6 @@ Choose **Settings → Appearance → Character style → Quarry** for grayscale 
 
 The context and usage bars start neutral, turn amber as capacity runs low and turn red near the limit. The line on Usage shows even consumption up to the next reset. Running ahead of that line can also trigger a warning.
 
-Usage estimates how long the displayed allowance will last at two rates, the average since its last reset and the pace over the past hour. Hover over the bar or focus it for both estimates in a narrow chat. **Reset** means the allowance should renew first. A dash means there is too little recent data or no measurable change. Composer saves recent quota readings on this device. The hourly estimate needs readings about an hour apart.
-
 ## Sketchpad
 
 Click the pencil beside the paperclip or press **⌘J** on Mac to open or close Sketchpad. It shares the bottom drawer with Terminal. Drag its top edge to resize it. Switching tabs keeps your shell running.

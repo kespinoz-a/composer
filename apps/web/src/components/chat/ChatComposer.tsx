@@ -5367,7 +5367,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 pendingUserInputs.length === 0 &&
                 speechInput.state.phase === "idle" ? (
                   <ComposerMeters
-                    environmentId={environmentId}
                     usage={props.usage}
                     providers={props.providerStatuses}
                     newChat={routeKind === "draft"}
