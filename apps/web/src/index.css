@@ -707,168 +707,19 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   will-change: var(--visible-animation-will-change, auto);
 }
 
-@keyframes character-hop {
-  0%,
-  100% {
-    transform: translateY(6%) scale(1.08, 0.88);
-  }
-  28% {
-    transform: translateY(-20%) rotate(7deg) scale(0.96, 1.05);
-  }
-  53% {
-    transform: translateY(5%) scale(1.05, 0.92);
-  }
-  76% {
-    transform: translateY(-9%) rotate(-5deg);
+/* Working characters play a prerendered row of frames. Moving the row keeps the
+   loop on the compositor, so streaming text can't make it stutter. */
+@keyframes character-strip {
+  to {
+    transform: translateX(-100%);
   }
 }
 
-@keyframes character-sway {
-  0%,
-  100% {
-    transform: rotate(-15deg);
-  }
-  25%,
-  75% {
-    transform: translateY(-10%);
-  }
-  50% {
-    transform: rotate(15deg);
-  }
-}
-
-@keyframes character-float {
-  0%,
-  100% {
-    transform: translateY(7%) rotate(-8deg);
-  }
-  50% {
-    transform: translateY(-16%) rotate(8deg);
-  }
-}
-
-@keyframes character-rock {
-  0%,
-  100% {
-    transform: rotate(-16deg) scale(0.95);
-  }
-  50% {
-    transform: translateY(-11%) rotate(18deg) scale(1.06);
-  }
-}
-
-@keyframes character-glide {
-  0%,
-  100% {
-    transform: translate(-6%, 4%) rotate(-6deg);
-  }
-  55% {
-    transform: translate(8%, -12%) rotate(7deg);
-  }
-}
-
-@keyframes character-nod {
-  0%,
-  70%,
-  100% {
-    transform: none;
-  }
-  20% {
-    transform: translateY(6%) rotate(11deg);
-  }
-  42% {
-    transform: translateY(-13%) rotate(-8deg);
-  }
-}
-
-@keyframes character-bloom {
-  0%,
-  100% {
-    transform: scale(0.88) rotate(-6deg);
-  }
-  52% {
-    transform: scale(1.08) rotate(11deg);
-  }
-}
-
-@keyframes character-turn {
-  0%,
-  10%,
-  100% {
-    transform: rotate(-8deg);
-  }
-  45%,
-  60% {
-    transform: rotate(24deg);
-  }
-}
-
-@keyframes character-tilt {
-  0%,
-  88%,
-  100% {
-    transform: rotate(-4deg);
-  }
-  34%,
-  48% {
-    transform: rotate(15deg) translateY(-10%);
-  }
-  67% {
-    transform: rotate(4deg);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-working-motion] {
-    /* The production minifier collapses a shorthand without a name to "none". */
-    animation-duration: 1.35s;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-    animation-play-state: var(--visible-animation-state, paused);
-    will-change: var(--visible-animation-will-change, auto);
-  }
-
-  [data-working-motion="hop"] {
-    animation-name: character-hop;
-    transform-origin: 50% 75%;
-  }
-
-  [data-working-motion="sway"] {
-    animation-name: character-sway;
-    transform-origin: 50% 90%;
-  }
-
-  [data-working-motion="float"] {
-    animation-name: character-float;
-    animation-duration: 1.6s;
-  }
-
-  [data-working-motion="rock"] {
-    animation-name: character-rock;
-  }
-
-  [data-working-motion="glide"] {
-    animation-name: character-glide;
-  }
-
-  [data-working-motion="nod"] {
-    animation-name: character-nod;
-  }
-
-  [data-working-motion="bloom"] {
-    animation-name: character-bloom;
-    animation-duration: 1.5s;
-  }
-
-  [data-working-motion="turn"] {
-    animation-name: character-turn;
-    animation-duration: 1.9s;
-  }
-
-  [data-working-motion="tilt"] {
-    animation-name: character-tilt;
-    animation-duration: 1.7s;
-  }
+.character-strip {
+  animation-name: character-strip;
+  animation-iteration-count: infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
 }
 
 @property --assistant-citation-highlight-opacity {

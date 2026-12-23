@@ -8,7 +8,10 @@ import {
   subscribeLocalStorageKey,
   writeLocalStorageValue,
 } from "../hooks/useLocalStorage";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { observeVisibleAnimation } from "../lib/visibleAnimation";
+import { frameSpan } from "./characterMotion";
+import { useCharacterStrip } from "./useCharacterStrip";
 import legacySheet from "../assets/thread-characters-legacy.svg";
 import { characterSheets, useCharacterStyle, useLegacyShapes } from "./threadCharacterStyle";
 import {
@@ -123,19 +126,15 @@ export function useThreadCharacter(thread: ScopedThreadRef | null | undefined, i
     };
   }, [index, key, inBook, book, pending, dealCharacters, stone, store]);
   if (index === undefined) return undefined;
-  const tiles = stone ? quarryCharacters : characters;
-  const count = original ? legacyCharacters.length : tiles.length;
-  const variant = Math.floor(index / count);
-  const tile = index % count;
-  const [name, motion] = legacyCharacters[tile % legacyCharacters.length]!;
+  const tiles = original ? legacyCharacters : stone ? quarryCharacters : characters;
+  const variant = Math.floor(index / tiles.length);
+  const tile = index % tiles.length;
+  const { name, position } = tiles[tile]!;
   return {
-    ...(original
-      ? {
-          name,
-          motion,
-          position: `${((tile % 4) / 3) * 100}% ${(Math.floor(tile / 4) / 3) * 100}%`,
-        }
-      : tiles[tile]!),
+    name,
+    position,
+    tile,
+    set: original ? ("legacy" as const) : style,
     original,
     sheet: original ? legacySheet : characterSheets[style],
     hue: stone ? null : characterHue(index),
@@ -156,31 +155,54 @@ export function ThreadCharacter({
   size?: "sidebar" | "mention" | "chip";
 }) {
   const character = useThreadCharacter(thread, size === "sidebar");
+  const still = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const strip = useCharacterStrip(
+    character?.set ?? "glazed",
+    working && !still ? character?.tile : undefined,
+  );
   const side = size === "sidebar" ? "1.25rem" : size === "chip" ? "1em" : "1rem";
   const dimensions = { display: "inline-block", width: side, height: side };
   const className = "pointer-events-none relative shrink-0";
   if (!character) return <span aria-hidden className={className} style={dimensions} />;
-  const { name, position, motion, index, variant, filter } = character;
+  const { name, position, index, variant, filter } = character;
   return (
     <span
       ref={working ? observeVisibleAnimation : undefined}
       data-thread-character={variant ? `${name}-${variant}` : name}
-      data-working-motion={working ? motion : undefined}
+      data-working={working || undefined}
       aria-hidden="true"
       className={className}
       style={{
         ...dimensions,
-        backgroundImage: `url("${character.sheet}")`,
+        backgroundImage: strip ? undefined : `url("${character.sheet}")`,
         backgroundSize: character.sheetSize,
         scale: character.original && variant % 2 ? "-1 1" : undefined,
         backgroundPosition: position,
         filter,
-        animationDelay: working ? `-${(index * 277) % 1600}ms` : undefined,
       }}
     >
-      {working ? (
+      {strip ? (
+        <span
+          className="absolute overflow-hidden"
+          style={{ inset: `${((1 - frameSpan) / 2) * 100}%` }}
+        >
+          <span
+            className="character-strip block h-full"
+            style={{
+              width: `${strip.frames * 100}%`,
+              backgroundImage: `url("${strip.url}")`,
+              backgroundSize: "100% 100%",
+              animationDuration: `${strip.seconds}s`,
+              animationTimingFunction: `steps(${strip.frames})`,
+              // Neighbors with the same move shouldn't march in step.
+              animationDelay: `-${((index * 0.277) % 1) * strip.seconds}s`,
+            }}
+          />
+        </span>
+      ) : null}
+      {working && still ? (
         <svg
-          className="absolute inset-0 hidden size-full overflow-visible stroke-current motion-reduce:block"
+          className="absolute inset-0 size-full overflow-visible stroke-current"
           viewBox="0 0 40 40"
         >
           <path d="M29 3l2-5m3 9 5-3" strokeWidth="3" strokeLinecap="round" />

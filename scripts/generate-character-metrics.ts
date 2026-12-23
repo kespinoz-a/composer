@@ -93,6 +93,67 @@ async function measureSheet(name: string, matchOutlines = false) {
   return rows.join("\n");
 }
 
+// The working animation redraws the eyes, so record where each painted pair sits:
+// both centers in quarter pixels, left then right, and the tilt in degrees plus 90.
+async function locateEyes(name: string) {
+  const image = sharp(NodeFS.readFileSync(new URL("assets/" + name, root)));
+  const { width } = await image.metadata();
+  const scale = name.endsWith(".svg") ? 1 : width / 768;
+  const { data, info } = await image
+    .resize(Math.round(width / scale))
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const side = 64;
+  const columns = info.width / side;
+  const bytes = [];
+  for (let tile = 0; tile < columns * (info.height / side); tile++) {
+    const dark = Array.from({ length: side * side }, (_, i) => {
+      const x = (tile % columns) * side + (i % side);
+      const y = Math.floor(tile / columns) * side + Math.floor(i / side);
+      const at = (y * info.width + x) * 4;
+      return Math.max(data[at]!, data[at + 1]!, data[at + 2]!) < 62 && data[at + 3]! > 200;
+    });
+    const blobs: number[][] = [];
+    dark.forEach((_, start) => {
+      if (!dark[start]) return;
+      const blob = [start];
+      dark[start] = false;
+      for (const i of blob) {
+        for (const j of [i - 1, i + 1, i - side, i + side]) {
+          if (Math.abs((j % side) - (i % side)) > 1 || !dark[j]) continue;
+          dark[j] = false;
+          blob.push(j);
+        }
+      }
+      blobs.push(blob);
+    });
+    const eyes = blobs
+      .sort((a, b) => b.length - a.length)
+      .slice(0, 2)
+      .map((blob) => {
+        const points = blob.map((i) => [(i % side) + 0.5, Math.floor(i / side) + 0.5] as const);
+        const x = points.reduce((sum, point) => sum + point[0], 0) / points.length;
+        const y = points.reduce((sum, point) => sum + point[1], 0) / points.length;
+        let xx = 0,
+          yy = 0,
+          xy = 0;
+        for (const [px, py] of points) {
+          xx += (px - x) ** 2;
+          yy += (py - y) ** 2;
+          xy += (px - x) * (py - y);
+        }
+        const axis = (Math.atan2(2 * xy, xx - yy) * 90) / Math.PI;
+        return { x, y, axis: (axis + 180) % 180 };
+      })
+      .sort((a, b) => a.x - b.x);
+    if (eyes.length !== 2) throw new Error(`${name} tile ${tile} needs two eyes`);
+    for (const { x, y } of eyes) bytes.push(Math.round(x * 4), Math.round(y * 4));
+    bytes.push(Math.round((eyes[0]!.axis + eyes[1]!.axis) / 2));
+  }
+  return Buffer.from(bytes).toString("base64");
+}
+
 const file = new URL("components/threadCharacterMetrics.generated.ts", root);
 const { code, errors } = await format(
   file.pathname,
@@ -107,6 +168,9 @@ ${await measureSheet("thread-characters-quarry.webp", true)}
 export const legacyMetrics: ReadonlyArray<readonly [number, string]> = [
 ${await measureSheet("thread-characters-legacy.svg")}
 ];
+// Eye positions for the painted sheets, which share one layout, and the originals.
+export const characterEyes = atob("${await locateEyes("thread-characters.webp")}");
+export const legacyEyes = atob("${await locateEyes("thread-characters-legacy.svg")}");
 `,
 );
 if (errors.length) throw new Error(JSON.stringify(errors));

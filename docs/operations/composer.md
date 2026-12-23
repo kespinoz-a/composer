@@ -47,6 +47,8 @@ Use ⌘Enter from the composer, conversation or sidebar to send and open the nex
 
 Choose **Settings → Appearance → Character style → Quarry** for grayscale machined parts. Quarry keeps its own assignments, so switching back restores the previous characters. **Enable legacy shapes** temporarily overrides the style with the original sixteen characters.
 
+Each character has its own move while its agent works, and painted characters blink and look around as they go. The loops are drawn in a worker the first time a character works, so no motion assets ship for the painted styles. Quarry parts play prerendered loops from `apps/web/src/assets/quarry-motion`. After changing a painted sheet, run `node scripts/generate-character-metrics.ts` so the eyes stay in place. With reduced motion turned on, working characters hold still beside two small marks.
+
 The context and usage bars start neutral, turn amber as capacity runs low and turn red near the limit. The line on Usage shows even consumption up to the next reset. Running ahead of that line can also trigger a warning.
 
 ## Sketchpad

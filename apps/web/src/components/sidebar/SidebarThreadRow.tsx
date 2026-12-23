@@ -2141,7 +2141,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 the card. */}
             <div
               className={cn(
-                "flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip",
+                "-ms-1.5 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-clip ps-1.5",
                 compact && "gap-2 @max-[19rem]/row:gap-1",
                 LINE_BADGE_ROOM_CLASS_NAME,
               )}
