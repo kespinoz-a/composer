@@ -82,6 +82,7 @@ import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
+import type { SketchpadDiagram } from "@t3tools/shared/sketchpad";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@t3tools/shared/mcpApp";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
@@ -103,6 +104,7 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
     return entry.proposedPlan.runId;
   }
   if (
+    entry.kind === "sketchpad" ||
     entry.kind === "html-render" ||
     entry.kind === "home-widget" ||
     entry.kind === "mcp-app" ||
@@ -742,6 +744,13 @@ type MessagesTimelineRowContent =
       proposedPlan: ProposedPlan;
     }
   | {
+      kind: "sketchpad";
+      id: string;
+      sourceThreadId: ThreadId;
+      createdAt: string;
+      diagram: SketchpadDiagram;
+    }
+  | {
       kind: "html-render";
       id: string;
       createdAt: string;
@@ -945,6 +954,7 @@ function deriveSupersededAttemptFolds(
       unfoldedRunIds.has(entry.attempt.runId) ||
       (entry.kind === "message" && entry.message.role === "user") ||
       (entry.kind === "event" && entry.projectedItem.item.type === "handoff") ||
+      entry.kind === "sketchpad" ||
       entry.kind === "html-render" ||
       entry.kind === "home-widget" ||
       entry.kind === "mcp-app" ||
@@ -1971,7 +1981,10 @@ export function deriveMessagesTimelineRows(
   const timelineEntries = timelineRowEntries(input);
   const embeddedResultRunIds = new Set<RunId>();
   for (const entry of timelineEntries) {
-    if ((entry.kind === "html-render" || entry.kind === "mcp-app") && entry.runId !== null) {
+    if (
+      (entry.kind === "sketchpad" || entry.kind === "html-render" || entry.kind === "mcp-app") &&
+      entry.runId !== null
+    ) {
       embeddedResultRunIds.add(entry.runId);
     }
   }
@@ -2692,6 +2705,18 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "sketchpad") {
+      nextRows.push({
+        kind: "sketchpad",
+        id: timelineEntry.id,
+        sourceThreadId: timelineEntry.sourceThreadId,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        diagram: timelineEntry.diagram,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "html-render") {
       nextRows.push({
         kind: "html-render",
@@ -3364,6 +3389,15 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
           (image, index) =>
             image.path === bv.images[index]?.path && image.pending === bv.images[index]?.pending,
         )
+      );
+    }
+
+    case "sketchpad": {
+      const other = b as typeof a;
+      return (
+        a.createdAt === other.createdAt &&
+        a.sourceThreadId === other.sourceThreadId &&
+        a.diagram === other.diagram
       );
     }
 

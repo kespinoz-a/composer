@@ -17,7 +17,8 @@ import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
-import { GitForkIcon, LayoutGridIcon, ReplyIcon } from "lucide-react";
+import { SketchpadLink } from "../sketchpad/agentDiagram";
+import { ArrowUpRight, Workflow, GitForkIcon, LayoutGridIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
@@ -418,6 +419,32 @@ export function ProposedPlanTimelineRow({
         }}
       />
     </div>
+  );
+}
+
+export function SketchpadTimelineRow({
+  row,
+}: {
+  row: Extract<TimelineRow, { kind: "sketchpad" }>;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const open = use(SketchpadLink);
+  const gt = useGT();
+  if (!open || ctx.threadRef?.threadId !== row.sourceThreadId) {
+    return <div className="truncate px-1 text-muted-foreground">{row.diagram.title}</div>;
+  }
+  return (
+    <Button
+      size="compact"
+      variant="ghost-muted"
+      className="max-w-full"
+      onClick={() => open({ id: row.id, diagram: row.diagram, threadKey: ctx.routeThreadKey })}
+    >
+      <Workflow className="size-4" />
+      <span className="truncate text-foreground">{row.diagram.title}</span>
+      <span className="shrink-0">{gt`Open in Sketchpad`}</span>
+      <ArrowUpRight className="size-3.5" />
+    </Button>
   );
 }
 

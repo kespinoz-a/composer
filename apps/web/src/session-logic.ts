@@ -20,6 +20,8 @@ import {
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
+import { readAgentDiagram } from "./components/sketchpad/agentDiagram";
+import type { SketchpadDiagram } from "@t3tools/shared/sketchpad";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
@@ -119,6 +121,14 @@ export type TimelineEntry = (
       readonly kind: "proposed-plan";
       readonly createdAt: string;
       readonly proposedPlan: ProposedPlan;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "sketchpad";
+      readonly sourceThreadId: ThreadId;
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly diagram: SketchpadDiagram;
     }
   | {
       readonly id: string;
@@ -760,6 +770,24 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         historyOrdinal: item.ordinal,
         proposedPlan,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const diagram =
+      item.type === "dynamic_tool" && item.status === "completed" && row.visibility === "local"
+        ? readAgentDiagram(item)
+        : undefined;
+    if (diagram) {
+      entries.push({
+        id: item.id,
+        kind: "sketchpad",
+        sourceThreadId: row.sourceThreadId,
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        diagram,
         ...attemptMetadata,
       });
       continue;

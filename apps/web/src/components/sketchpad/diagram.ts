@@ -11,6 +11,7 @@ export const Diagram = Schema.Struct({
       x: Schema.Finite,
       y: Schema.Finite,
       note: Schema.Boolean,
+      revision: Schema.optional(Schema.String),
       description: Schema.optional(Schema.String),
       column: Schema.optional(Schema.Int),
       group: Schema.optional(Schema.String),

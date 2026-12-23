@@ -1,5 +1,7 @@
 import {
+  CheckIcon,
   ChevronDown,
+  CopyIcon,
   CornerDownLeft,
   Frame,
   Group,
@@ -18,8 +20,15 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import {
+  ANCHORED_COPY_TOAST_TIMEOUT_MS,
+  showAnchoredCopyErrorToast,
+} from "../ui/anchoredCopyToast";
+import type { DiagramRequest } from "./agentDiagram";
+import { importDiagram } from "./importDiagram";
 import { useTheme } from "~/hooks/useTheme";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { isMacPlatform } from "~/lib/utils";
@@ -89,12 +98,16 @@ function Tool({
 
 export default function SketchpadPanel({
   threadKey,
+  request,
+  onOpened,
   onAttach,
   onOpenTerminal,
   onHide,
   ...sizing
 }: {
   threadKey: string;
+  request: DiagramRequest | null;
+  onOpened: () => void;
   onAttach: AttachPreviewFile | undefined;
   onOpenTerminal: (() => void) | undefined;
   onHide: () => void;
@@ -103,6 +116,13 @@ export default function SketchpadPanel({
   onHeightChange: (height: number) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
+  const copyRef = useRef<HTMLButtonElement>(null);
+  const { copyPngToClipboard, isCopied } = useCopyToClipboard<void>({
+    onError: (error) => showAnchoredCopyErrorToast(copyRef, error, m),
+    timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
+  });
+  const copyLabel = isCopied ? gt`Copied` : gt`Copy image`;
   const view = useOwnerWindow();
   const { drawerRef, resizeHandle, style } = useDrawerSize(sizing);
   const { resolvedTheme } = useTheme();
@@ -170,6 +190,19 @@ export default function SketchpadPanel({
     refitOnExit.current = false;
     if (!editingOutline) surface.current?.focus({ preventScroll: true });
   }, [editingOutline]);
+  const openDiagram = useEffectEvent((incoming: DiagramRequest) => {
+    const rect = surface.current?.getBoundingClientRect();
+    if (!rect || incoming.threadKey !== threadKey) return;
+    tools.choosePen(false);
+    setOutline(null);
+    update(importDiagram(sketch, incoming, rect));
+    focus();
+    onOpened();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the drawer loads lazily, so fit the requested diagram once its canvas has dimensions.
+  useLayoutEffect(() => {
+    if (request) openDiagram(request);
+  }, [request]);
   const editOutline = (text: string) => {
     if (!outline) return;
     const { diagram, missing } = readOutline(text, outline.base, ink);
@@ -339,6 +372,26 @@ export default function SketchpadPanel({
           </>
         )}
         <div className="flex items-center @max-[60rem]/pad:ms-auto">
+          <SharedTooltipTrigger
+            label={copyLabel}
+            render={
+              <Button
+                ref={copyRef}
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={copyLabel}
+                disabled={!drawing.bounds}
+                onClick={() =>
+                  copyPngToClipboard(
+                    () => exportSketch(drawing, palette, gt`Failed to copy image`),
+                    undefined,
+                  )
+                }
+              />
+            }
+          >
+            {isCopied ? <CheckIcon className="size-3.5 text-success" /> : <CopyIcon />}
+          </SharedTooltipTrigger>
           <SharedTooltipTrigger
             label={onAttach ? hint : gt`The chat isn't ready to accept input right now.`}
             render={
