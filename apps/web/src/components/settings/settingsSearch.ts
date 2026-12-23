@@ -437,6 +437,8 @@ const SETTINGS_SEARCH_ITEMS = [
       msg("agents avatars faces sidebar mentions"),
       msg("Quarry"),
       msg("grayscale geometric faceless machined parts"),
+      msg("Marble"),
+      msg("Greek stone sculpture column statue"),
     ],
   },
   {

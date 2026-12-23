@@ -165,6 +165,9 @@ ${await measureSheet("thread-characters.webp")}
 export const quarryMetrics: ReadonlyArray<readonly [number, string]> = [
 ${await measureSheet("thread-characters-quarry.webp", true)}
 ];
+export const marbleMetrics: ReadonlyArray<readonly [number, string]> = [
+${await measureSheet("thread-characters-marble.webp", true)}
+];
 export const legacyMetrics: ReadonlyArray<readonly [number, string]> = [
 ${await measureSheet("thread-characters-legacy.svg")}
 ];

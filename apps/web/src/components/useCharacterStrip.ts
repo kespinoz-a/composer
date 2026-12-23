@@ -6,8 +6,9 @@ import {
   characterColumns,
   characterRows,
   characters,
+  isSculpture,
   legacyCharacters,
-  quarryCharacters,
+  sculptures,
 } from "./threadCharacterArt";
 import { characterEyes, legacyEyes } from "./threadCharacterMetrics.generated";
 import { characterSheets, type characterStyles } from "./threadCharacterStyle";
@@ -49,10 +50,10 @@ async function ready(strip: CharacterStrip) {
 }
 
 async function produce(set: CharacterSet, tile: number) {
-  if (set === "quarry") {
-    const { name } = quarryCharacters[tile]!;
-    const { quarryStrip } = await import("./quarryMotion");
-    const strip = quarryStrip(name);
+  if (isSculpture(set)) {
+    const { name } = sculptures[set].characters[tile]!;
+    const { sculptureStrip } = await import("./sculptureMotion");
+    const strip = sculptureStrip(set, name);
     if (!strip) throw new Error(`No loop for ${name}`);
     return ready(strip);
   }

@@ -75,9 +75,8 @@ export const characters = temperaments.flatMap((temperament, pose) =>
 
 export const silhouetteCount = forms.length;
 
-// One distinct machined part per tile, in sheet order. Each has its own loop in
-// assets/quarry-motion.
-const parts = [
+// One distinct machined part per tile, in sheet order.
+const quarry = [
   "Sprocket",
   "Yoke",
   "Crank",
@@ -186,13 +185,134 @@ const parts = [
   "Horseshoe",
   "Anemometer",
   "Wobble plate",
-] as const;
-const quarryRows = parts.length / characterColumns;
-export const quarrySheetSize = `${characterColumns * 100}% ${quarryRows * 100}%`;
-export const quarryCharacters = parts.map((name, i) => ({
-  name,
-  position: tilePosition(i, quarryRows),
-}));
+];
+
+// Classical marble doing what stone can't, in sheet order.
+const marble = [
+  "Knot",
+  "Ouroboros",
+  "Bow",
+  "Drift",
+  "Coil",
+  "Braid",
+  "Serpent",
+  "Hydra",
+  "Gulp",
+  "Melt",
+  "Hover",
+  "Topple",
+  "Peel",
+  "Fan",
+  "Loop",
+  "Lemniscate",
+  "Cage",
+  "Telescope",
+  "Unzip",
+  "Cleft",
+  "Fizz",
+  "Pixel",
+  "Breaker",
+  "Volute",
+  "Ionic",
+  "Fern",
+  "Triskelion",
+  "Palmette",
+  "Strata",
+  "Pour",
+  "Klein",
+  "Swirl",
+  "Nest",
+  "Splash",
+  "Balloon",
+  "Ribbon",
+  "Hoops",
+  "Pandora",
+  "Shards",
+  "Echo",
+  "Labyrinth",
+  "Mirror",
+  "Planet",
+  "Tribar",
+  "Mobius",
+  "Stairs",
+  "Ascent",
+  "Arcade",
+  "Portal",
+  "Colosseum",
+  "Tholos",
+  "Gable",
+  "Voussoir",
+  "Polis",
+  "Key",
+  "Syrinx",
+  "Juggle",
+  "Veil",
+  "Shroud",
+  "Pennant",
+  "Drip",
+  "Fountain",
+  "Torch",
+  "Pythia",
+  "Olympus",
+  "Bolt",
+  "Hammock",
+  "Swing",
+  "Trident",
+  "Lyre",
+  "Laurel",
+  "Hoplite",
+  "Hermes",
+  "Caduceus",
+  "Clepsydra",
+  "Aspis",
+  "Armillary",
+  "Antikythera",
+  "Gnomon",
+  "Astragal",
+  "Grapes",
+  "Olive",
+  "Argo",
+  "Quadriga",
+  "Twist",
+  "Cinquefoil",
+  "Borromean",
+  "Atlas",
+  "Sisyphus",
+  "Damocles",
+  "Zeno",
+  "Archimedes",
+  "Pythagoras",
+  "Plato",
+  "Gorgon",
+  "Stilts",
+  "Themis",
+  "Klismos",
+  "Helios",
+  "Selene",
+  "Diptych",
+  "Papyrus",
+  "Python",
+  "Abacus",
+  "Meander",
+  "Pleat",
+  "Tripod",
+  "Gordian",
+];
+
+function sculpt(names: readonly string[]) {
+  const rows = names.length / characterColumns;
+  return {
+    characters: names.map((name, i) => ({ name, position: tilePosition(i, rows) })),
+    sheetSize: `${characterColumns * 100}% ${rows * 100}%`,
+  };
+}
+
+/** Grayscale sets without faces or recolors. Each piece has its own loop in assets/<set>-motion. */
+export const sculptures = { quarry: sculpt(quarry), marble: sculpt(marble) };
+
+export function isSculpture(set: string): set is keyof typeof sculptures {
+  return Object.hasOwn(sculptures, set);
+}
 
 // The original sheet uses one pose for each of its sixteen shapes.
 const originals = [

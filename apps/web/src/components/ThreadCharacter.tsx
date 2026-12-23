@@ -17,11 +17,16 @@ import { characterSheets, useCharacterStyle, useLegacyShapes } from "./threadCha
 import {
   characters,
   characterSheetSize,
+  isSculpture,
   legacyCharacters,
-  quarryCharacters,
-  quarrySheetSize,
+  sculptures,
 } from "./threadCharacterArt";
-import { modernSelection, legacySelection, quarrySelection } from "./threadCharacterSelection";
+import {
+  modernSelection,
+  legacySelection,
+  marbleSelection,
+  quarrySelection,
+} from "./threadCharacterSelection";
 
 const assignments = Schema.Record(Schema.String, Schema.Int);
 type Assignments = typeof assignments.Type;
@@ -69,7 +74,7 @@ function createBook(storageKey: string, selection: typeof modernSelection, avoid
         selection.assignCharacters(
           uniqueAssignments(current),
           keys,
-          book.size || selection === quarrySelection ? book.keys() : Object.keys(current),
+          book.size || selection.monochrome ? book.keys() : Object.keys(current),
           avoid,
         ),
       empty,
@@ -81,37 +86,43 @@ function createBook(storageKey: string, selection: typeof modernSelection, avoid
   return { store, book, pending, dealCharacters, ...selection };
 }
 const modern = createBook("composer:thread-characters:glazed", modernSelection, previous);
-const quarry = createBook("composer:thread-characters:quarry", quarrySelection, empty);
+const sculpted = {
+  quarry: createBook("composer:thread-characters:quarry", quarrySelection, empty),
+  marble: createBook("composer:thread-characters:marble", marbleSelection, empty),
+};
 const legacy = createBook("composer:thread-characters:legacy", legacySelection, empty);
 
 export function useThreadCharacter(thread: ScopedThreadRef | null | undefined, inBook = false) {
   const key = thread ? scopedThreadKey(thread) : undefined;
   const [original] = useLegacyShapes();
   const [style] = useCharacterStyle();
-  const stone = !original && style === "quarry";
+  const sculpture = !original && isSculpture(style) ? style : undefined;
+  const tiles = original
+    ? legacyCharacters
+    : sculpture
+      ? sculptures[sculpture].characters
+      : characters;
+  const count = tiles.length;
   const { store, book, pending, dealCharacters, variantHue, characterHue } = original
     ? legacy
-    : stone
-      ? quarry
+    : sculpture
+      ? sculpted[sculpture]
       : modern;
   const index = useStore(store, (saved) => (key === undefined ? undefined : saved[key]));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- batch first appearances into a single local storage write before paint
   useLayoutEffect(() => {
     if (key === undefined) return;
-    // A returning thread can share a part with a newer one after the entire
+    // A returning thread can share a piece with a newer one after the entire
     // sheet has been used. Keep the agent already in view stable.
     const collision =
-      stone &&
+      sculpture &&
       inBook &&
       index !== undefined &&
       !book.has(key) &&
-      book.size < quarryCharacters.length &&
+      book.size < count &&
       Array.from(book.keys()).some((other) => {
         const assigned = store.getState()[other];
-        return (
-          assigned !== undefined &&
-          assigned % quarryCharacters.length === index % quarryCharacters.length
-        );
+        return assigned !== undefined && assigned % count === index % count;
       });
     if (index === undefined || collision) {
       if (pending.size === 0) queueMicrotask(dealCharacters);
@@ -124,11 +135,10 @@ export function useThreadCharacter(thread: ScopedThreadRef | null | undefined, i
       if (remaining) book.set(key, remaining);
       else book.delete(key);
     };
-  }, [index, key, inBook, book, pending, dealCharacters, stone, store]);
+  }, [index, key, inBook, book, pending, dealCharacters, sculpture, count, store]);
   if (index === undefined) return undefined;
-  const tiles = original ? legacyCharacters : stone ? quarryCharacters : characters;
-  const variant = Math.floor(index / tiles.length);
-  const tile = index % tiles.length;
+  const variant = Math.floor(index / count);
+  const tile = index % count;
   const { name, position } = tiles[tile]!;
   return {
     name,
@@ -137,11 +147,15 @@ export function useThreadCharacter(thread: ScopedThreadRef | null | undefined, i
     set: original ? ("legacy" as const) : style,
     original,
     sheet: original ? legacySheet : characterSheets[style],
-    hue: stone ? null : characterHue(index),
+    hue: sculpture ? null : characterHue(index),
     index,
     variant,
-    sheetSize: original ? "400% 400%" : stone ? quarrySheetSize : characterSheetSize,
-    filter: variant && !stone ? `hue-rotate(${variantHue(index)}deg)` : undefined,
+    sheetSize: original
+      ? "400% 400%"
+      : sculpture
+        ? sculptures[sculpture].sheetSize
+        : characterSheetSize,
+    filter: variant && !sculpture ? `hue-rotate(${variantHue(index)}deg)` : undefined,
   };
 }
 

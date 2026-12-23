@@ -3,6 +3,7 @@ import { silhouetteCount } from "./threadCharacterArt.ts";
 import {
   characterMetrics,
   legacyMetrics,
+  marbleMetrics,
   quarryMetrics,
 } from "./threadCharacterMetrics.generated.ts";
 
@@ -38,8 +39,8 @@ function createSelection(metrics: typeof characterMetrics, shapes: number, monoc
     const nearby: number[] = [];
     const frequency = new Uint32Array(shapes);
     // Score each available candidate once per neighbor, even when rerolling an entire book.
-    // Quarry has no recolors. Once all parts have been assigned, choose from
-    // the full set again, favoring parts absent from the visible lineup.
+    // Monochrome sets have no recolors. Once all pieces have been assigned, choose from
+    // the full set again, favoring pieces absent from the visible lineup.
     let base = monochrome ? 0 : Math.floor(used.size / count) * count;
     const nearest = new Float64Array(count).fill(Infinity);
     const totals = new Float64Array(count);
@@ -109,8 +110,9 @@ function createSelection(metrics: typeof characterMetrics, shapes: number, monoc
     return saved;
   }
 
-  return { assignCharacters, variantHue, characterHue };
+  return { assignCharacters, variantHue, characterHue, monochrome };
 }
 export const modernSelection = createSelection(characterMetrics, silhouetteCount);
 export const legacySelection = createSelection(legacyMetrics, legacyMetrics.length);
 export const quarrySelection = createSelection(quarryMetrics, quarryMetrics.length, true);
+export const marbleSelection = createSelection(marbleMetrics, marbleMetrics.length, true);
