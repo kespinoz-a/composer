@@ -122,9 +122,7 @@ export function DrawingSurface({
       const id = element?.getAttribute("data-part");
       const last = lastPress.current;
       lastPress.current =
-        id && !element?.hasAttribute("data-port") && !element?.hasAttribute("data-edge")
-          ? { id, time: event.timeStamp, point: p }
-          : null;
+        id && !element?.hasAttribute("data-port") ? { id, time: event.timeStamp, point: p } : null;
       if (
         id &&
         lastPress.current &&
@@ -134,7 +132,7 @@ export function DrawingSurface({
       ) {
         lastPress.current = null;
         active.clear();
-        tools.editLabel(id);
+        tools.editLabel(id, p);
         return;
       }
     }

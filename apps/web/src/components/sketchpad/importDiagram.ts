@@ -18,12 +18,13 @@ function layout({ id, diagram }: DiagramRequest): Diagram {
     };
   });
   const byName = new Map(blocks.map((b) => [b.text, b]));
-  const edges = diagram.arrows.map(({ from, to, color }) => {
+  const edges = diagram.arrows.map(({ from, to, color, label }) => {
     const source = byName.get(from)!;
     return {
       id: randomUUID(),
       from: source.id,
       to: byName.get(to)!.id,
+      label,
       ink: color ? sketchpadColors.indexOf(color) : source.ink,
     };
   });

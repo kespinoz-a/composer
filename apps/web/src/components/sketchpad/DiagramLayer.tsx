@@ -144,6 +144,25 @@ export function DiagramLayer({ tools, palette }: { tools: DiagramTools; palette:
           </g>
         );
       })}
+      {drawing.captions.map((c) => (
+        <text
+          key={c.id}
+          data-edge-label=""
+          data-part={c.id}
+          className={pen ? undefined : "cursor-text"}
+          x={c.at.x}
+          y={c.at.y}
+          textAnchor="middle"
+          fontSize={12}
+          fill={colors[c.ink]}
+        >
+          {c.lines.map((line) => (
+            <tspan key={line.y} x={c.at.x} y={line.y}>
+              {line.value}
+            </tspan>
+          ))}
+        </text>
+      ))}
       {box ? (
         <rect
           {...box}
@@ -206,9 +225,10 @@ export function LabelEditor({
         autoFocus
         ref={title}
         size="sm"
-        aria-label={gt`Edit label`}
+        aria-label={editor.arrow ? gt`Arrow label` : gt`Edit label`}
+        placeholder={editor.arrow ? gt`Arrow label` : undefined}
         defaultValue={editor.text}
-        maxLength={editor.group ? 32 : 120}
+        maxLength={editor.maxLength}
         className="text-center"
         onFocus={(e) => e.currentTarget.select()}
       />

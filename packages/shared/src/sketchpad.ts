@@ -22,9 +22,9 @@ export const SketchpadDiagram = Schema.Struct({
       color,
     }),
   ).check(Schema.isMinLength(1), Schema.isMaxLength(40)),
-  arrows: Schema.Array(Schema.Struct({ from: name, to: name, color })).check(
-    Schema.isMaxLength(80),
-  ),
+  arrows: Schema.Array(
+    Schema.Struct({ from: name, to: name, color, label: Schema.optional(label(60)) }),
+  ).check(Schema.isMaxLength(80)),
 });
 export type SketchpadDiagram = typeof SketchpadDiagram.Type;
 

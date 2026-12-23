@@ -1,3 +1,4 @@
+import { labelFont, wireLabels } from "./wireLabels";
 import { route } from "./routes";
 import type { Canvas2D } from "~/lib/imageCanvas";
 import type { Mark, Palette } from "./sketch";
@@ -45,13 +46,15 @@ export function scene(d: Diagram, marks: Mark[]) {
     writing: handwriting(b, byId),
     sockets: sockets.get(b.id)!,
   }));
+  const captions = edges.some((e) => e.label) ? wireLabels(edges, nodes, labels) : [];
   const boxes: Box[] = [
+    ...captions.map((c) => c.box),
     ...extra,
     ...ink.map((m) => m.bounds),
     ...groups.map((g) => g.box),
     ...blocks.map((b) => b.box),
   ];
-  return { groups, blocks, edges, ink, bounds: boxes.length ? enclose(boxes) : null };
+  return { groups, blocks, edges, captions, ink, bounds: boxes.length ? enclose(boxes) : null };
 }
 export type Scene = ReturnType<typeof scene>;
 
@@ -124,6 +127,12 @@ export function paint(ctx: Canvas2D["context"], s: Scene, palette: Palette) {
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
+  }
+  ctx.font = labelFont;
+  ctx.textAlign = "center";
+  for (const label of s.captions) {
+    ctx.fillStyle = palette.colors[label.ink]!;
+    for (const line of label.lines) ctx.fillText(line.value, label.at.x, line.y, label.box.width);
   }
   s.ink.forEach(stroke);
 }

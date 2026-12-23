@@ -27,6 +27,7 @@ export const Diagram = Schema.Struct({
       ...item,
       from: Schema.String,
       to: Schema.String,
+      label: Schema.optional(Schema.String),
       extra: Schema.optional(Schema.Boolean),
       route: Schema.optional(Schema.Array(Schema.Struct({ x: Schema.Finite, y: Schema.Finite }))),
     }),

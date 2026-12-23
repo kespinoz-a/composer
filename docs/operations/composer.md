@@ -70,7 +70,7 @@ Input
     Archive
 ```
 
-Choose **Done** to work on the canvas. Double-click a block to edit its name and description. Click a socket to grow a branch, or drag to a block to add a wire. Drag a wire segment sideways to move it while keeping both ends connected. **Arrange** orders branches to reduce crossings and resets manual wire adjustments. **⌘Z** undoes either action. Select several blocks and choose **Group** to give them a shared frame.
+Choose **Done** to work on the canvas. Double-click a block to edit its name and description. Click a socket to grow a branch, or drag to a block to add a wire. Double-click a wire or its label, or select the wire and press **F2**, to name the data it carries. **Enter** saves, **Escape** cancels, and saving a blank field clears the label. Agents can set the same text with the optional `label` on each arrow in `draw_block_diagram`. Drag a wire segment sideways to move it while keeping both ends connected. **Arrange** orders branches to reduce crossings and resets manual wire adjustments. **⌘Z** undoes either action. Select several blocks and choose **Group** to give them a shared frame.
 
 For a rough diagram, draw closed boxes and lines between them, then choose **Convert**. Handwriting inside a box stays attached as ink until you type a name. Unmatched strokes stay on the canvas. One undo restores the sketch.
 

@@ -47,7 +47,9 @@ export function useDiagram(
   const { camera } = sketch;
   const [pen, setPen] = useState(false);
   const [selected, select] = useState<string[]>([]);
-  const [edit, setEdit] = useState<{ id: string; created: boolean } | null>(null);
+  const [edit, setEdit] = useState<{ id: string; created: boolean; at?: Point | undefined } | null>(
+    null,
+  );
   const [gesture, drag] = useState<Gesture | null>(null);
   const [miss, setMiss] = useState(false);
   const clearSelection = () => {
@@ -96,11 +98,11 @@ export function useDiagram(
       return camera ? { ...changed, camera } : changed;
     });
   };
-  const startEditing = (id: string, created = false) => {
+  const startEditing = (id: string, created = false, at?: Point) => {
     setMiss(false);
     setPen(false);
     select([id]);
-    setEdit({ id, created });
+    setEdit({ id, created, at });
   };
   const add = (note: boolean, source?: Block, side = 1) => {
     const location = source
@@ -237,27 +239,50 @@ export function useDiagram(
   const editing =
     edit &&
     (drawing.blocks.find((b) => b.id === edit.id) ?? drawing.groups.find((g) => g.id === edit.id));
-  const editor = editing
+  const wire = edit && drawing.edges.find((e) => e.id === edit.id);
+  const editor = wire
     ? {
-        id: editing.id,
-        text: editing.text,
-        group: "label" in editing,
-        at: "label" in editing ? { x: editing.label.x + 76, y: editing.label.y } : editing,
-        description: "note" in editing && !editing.note ? (editing.description ?? "") : undefined,
-        close: (value?: string, detail?: string) => {
-          const label = value?.trim();
-          const description = detail?.trim() || undefined;
-          if (
-            label &&
-            (label !== editing.text ||
-              description !==
-                ("description" in editing ? editing.description || undefined : undefined))
-          )
-            commit(rename(diagram, editing.id, label, description), false, edit?.created);
+        id: wire.id,
+        text: wire.label ?? "",
+        arrow: true,
+        maxLength: 60,
+        at: edit.at ?? drawing.captions.find((c) => c.id === wire.id)?.at ?? wire.points[0]!,
+        description: undefined,
+        close: (value?: string) => {
+          // Escape cancels. Saving an empty field removes just the label.
+          if (value !== undefined) {
+            const label = value.trim() || undefined;
+            if (label !== wire.label)
+              commit({
+                ...diagram,
+                edges: diagram.edges.map((e) => (e.id === wire.id ? { ...e, label } : e)),
+              });
+          }
           setEdit(null);
         },
       }
-    : null;
+    : editing
+      ? {
+          id: editing.id,
+          text: editing.text,
+          arrow: false,
+          maxLength: "label" in editing ? 32 : 120,
+          at: "label" in editing ? { x: editing.label.x + 76, y: editing.label.y } : editing,
+          description: "note" in editing && !editing.note ? (editing.description ?? "") : undefined,
+          close: (value?: string, detail?: string) => {
+            const label = value?.trim();
+            const description = detail?.trim() || undefined;
+            if (
+              label &&
+              (label !== editing.text ||
+                description !==
+                  ("description" in editing ? editing.description || undefined : undefined))
+            )
+              commit(rename(diagram, editing.id, label, description), false, edit?.created);
+            setEdit(null);
+          },
+        }
+      : null;
   const erase = () => {
     if (!selected.length) return;
     commit(remove(diagram, selected));
@@ -288,9 +313,7 @@ export function useDiagram(
       clearSelection();
       setPen(use);
     },
-    editLabel: (id: string) => {
-      if ([...diagram.blocks, ...diagram.groups].some((b) => b.id === id)) startEditing(id);
-    },
+    editLabel: (id: string, at?: Point) => startEditing(id, false, at),
     color: (index: number) => {
       if (selected.length) commit(recolor(diagram, selected, index));
     },

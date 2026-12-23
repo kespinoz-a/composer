@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 
 const draw = Tool.make("draw_block_diagram", {
   description:
-    "Create an editable block diagram in this conversation's Composer Sketchpad for discussing architecture or flows. Supply a short title, uniquely named blocks, and arrows using the exact names. Use group for a shared frame, note for an annotation. Layout is automatic and feedback arrows are allowed. To revise, send the complete diagram again. The user opens the result from chat. This tool cannot read local drawings.",
+    "Create an editable block diagram in this conversation's Composer Sketchpad for discussing architecture or flows. Supply a short title, uniquely named blocks, and arrows using the exact names. An arrow may include a short label naming the data it carries, such as message or result. Use group for a shared frame, note for an annotation. Layout is automatic and feedback arrows are allowed. To revise, send the complete diagram again. The user opens the result from chat. This tool cannot read local drawings.",
   parameters: SketchpadDiagram,
   success: Schema.Struct({ message: Schema.String }),
   failure: Schema.String,
@@ -30,7 +30,7 @@ const handlers = toolkit.toLayer({
 });
 McpServer.layerStdio({
   name: "composer_sketchpad",
-  version: "1.0.0",
+  version: "1.1.0",
   protocols: [
     McpProtocol.v2025_11_25,
     McpProtocol.v2025_06_18,
