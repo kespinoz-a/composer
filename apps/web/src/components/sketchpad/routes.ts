@@ -1,8 +1,13 @@
+import { compact, penalty, segment, folded, type Segment } from "./orthogonal";
 import { enclose, type Box, type Diagram } from "./diagram";
 import { distance, type Point } from "./stroke";
 
 type Edge = Diagram["edges"][number];
-type Node = Point & { id: string; box: Box };
+type Node = Point & {
+  id: string;
+  box: Box;
+  flexiblePorts?: boolean | undefined;
+};
 type Link = {
   edge: Edge;
   from: Node;
@@ -14,18 +19,6 @@ type Link = {
 };
 type Socket = Point & { side: number; id: string };
 
-function compact(path: readonly Point[]) {
-  const out: Point[] = [];
-  for (const p of path) {
-    const a = out.at(-2),
-      b = out.at(-1);
-    if (b && b.x === p.x && b.y === p.y) continue;
-    if (a && b && ((a.x === b.x && p.x === b.x) || (a.y === b.y && p.y === b.y))) out.pop();
-    out.push(p);
-  }
-  return out;
-}
-
 // A dragged end segment takes a short elbow with it. The socket itself stays put.
 export function slide(path: readonly Point[], index: number, delta: Point) {
   const a = path[index]!,
@@ -34,18 +27,29 @@ export function slide(path: readonly Point[], index: number, delta: Point) {
     last = index === path.length - 2;
   const before = path.slice(0, index),
     after = path.slice(index + 2);
-  if (a.y !== b.y) {
-    let x = a.x + delta.x;
-    if (index === 1) x = Math.max(path[0]!.x + 14, x);
-    if (index === path.length - 3) x = Math.min(path.at(-1)!.x - 18, x);
-    return compact([...before, { x, y: a.y }, { x, y: b.y }, ...after]);
+  const vertical = a.x === b.x;
+  const axis = vertical ? "x" : "y";
+  const along = vertical ? "y" : "x";
+  let value = a[axis] + delta[axis];
+  const clamp = (port: Point, elbow: Point, gap: number) => {
+    const sign = Math.sign(elbow[axis] - port[axis]);
+    return port[axis] + sign * Math.max(gap, sign * (value - port[axis]));
+  };
+  if (index === 1) value = clamp(path[0]!, a, 14);
+  if (index === path.length - 3) value = clamp(path.at(-1)!, b, 18);
+  const start = { x: a.x, y: a.y },
+    end = { x: b.x, y: b.y };
+  const room = b[along] - a[along];
+  if (first) {
+    start[along] += Math.sign(room) * Math.min(18, Math.abs(room) / 3);
+    before.push(a, { ...start });
   }
-  const y = a.y + delta.y;
-  const left = first ? a.x + Math.min(18, (b.x - a.x) / 3) : a.x;
-  const right = last ? b.x - Math.min(20, (b.x - a.x) / 3) : b.x;
-  if (first) before.push(a, { x: left, y: a.y });
-  if (last) after.unshift({ x: right, y: b.y }, b);
-  return compact([...before, { x: left, y }, { x: right, y }, ...after]);
+  if (last) {
+    end[along] -= Math.sign(room) * Math.min(20, Math.abs(room) / 3);
+    after.unshift({ ...end }, b);
+  }
+  start[axis] = end[axis] = value;
+  return compact([...before, start, end, ...after]);
 }
 
 function rounded(points: readonly Point[]) {
@@ -66,7 +70,15 @@ function rounded(points: readonly Point[]) {
     const exitY = b.y + Math.sign(c.y - b.y) * r;
     path += ` L${entryX} ${entryY} Q${b.x} ${b.y} ${exitX} ${exitY}`;
   }
-  return path + " L" + (end.x - 6) + " " + end.y + " m-7 -4 l7 4 l-7 4";
+  const prev = points.at(-2)!;
+  const dx = Math.sign(end.x - prev.x),
+    dy = Math.sign(end.y - prev.y);
+  const x = end.x - 6 * dx,
+    y = end.y - 6 * dy;
+  return (
+    path +
+    ` L${x} ${y} m${-7 * dx + 4 * dy} ${-7 * dy - 4 * dx} l${7 * dx - 4 * dy} ${7 * dy + 4 * dx} l${-7 * dx - 4 * dy} ${-7 * dy + 4 * dx}`
+  );
 }
 
 function socket(node: Node, side: number, links: Link[]): Socket[] {
@@ -81,15 +93,6 @@ function socket(node: Node, side: number, links: Link[]): Socket[] {
       side,
       id: l.edge.id,
     }));
-}
-
-type Segment = { x: number; y: number; right: number; bottom: number; flat: boolean };
-function penalty(a: Segment, b: Segment) {
-  const dx = Math.min(a.right, b.right) - Math.max(a.x, b.x);
-  const dy = Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y);
-  if (dx <= -6 || dy <= -6) return 0;
-  if (a.flat === b.flat) return Math.max(dx, dy) > 1 ? 50000 : 0;
-  return dx >= 0 && dy >= 0 ? 10000 : 200;
 }
 
 export function route(nodes: Node[], edges: Diagram["edges"], labels: Box[]) {
@@ -122,6 +125,51 @@ export function route(nodes: Node[], edges: Diagram["edges"], labels: Box[]) {
       },
     ];
   });
+  // Import can place a new diagram next to an existing drawing. Only the
+  // connected portion that was arranged on a grid needs four-sided ports.
+  const flexible = new Set(nodes.filter((b) => b.flexiblePorts));
+  if (flexible.size && flexible.size < nodes.length) {
+    for (const node of flexible)
+      for (const { from, to } of links) {
+        if (from === node) flexible.add(to);
+        if (to === node) flexible.add(from);
+      }
+  }
+  const grid = flexible.size
+    ? folded(
+        nodes,
+        links.filter((l) => flexible.has(l.from)).map((l) => l.edge),
+        labels,
+      )
+    : undefined;
+  if (!grid) flexible.clear();
+  const rows = layered(
+    nodes.filter((n) => !flexible.has(n)),
+    links.filter((l) => !flexible.has(l.from)),
+    boxes,
+  );
+  if (grid) for (const node of flexible) rows.sockets.set(node.id, grid.sockets.get(node.id)!);
+  let rowIndex = 0,
+    gridIndex = 0;
+  const paths = links.map(({ edge, from }) => {
+    const auto = grid && flexible.has(from) ? grid.paths[gridIndex++]! : rows.paths[rowIndex++]!;
+    const manual = edge.route;
+    const points =
+      manual &&
+      manual.length >= 2 &&
+      !distance(manual[0]!, auto[0]!) &&
+      !distance(manual.at(-1)!, auto.at(-1)!)
+        ? manual
+        : auto;
+    return { ...edge, points, path: rounded(points) };
+  });
+  const extra = paths.map((e) =>
+    enclose(e.points.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 }))),
+  );
+  return { sockets: rows.sockets, edges: paths, extra };
+}
+
+function layered(nodes: Node[], links: Link[], boxes: Box[]) {
   const detours = links.filter((l) => l.side).sort((a, b) => a.right - a.left - (b.right - b.left));
   const inputs = new Map(nodes.map((b) => [b, links.filter((l) => l.to === b)]));
   const outputs = new Map(nodes.map((b) => [b, links.filter((l) => l.from === b)]));
@@ -185,13 +233,7 @@ export function route(nodes: Node[], edges: Diagram["edges"], labels: Box[]) {
       for (let i = 1; i < path.length; i++) {
         const p = path[i - 1]!,
           q = path[i]!;
-        const seg = {
-          x: Math.min(p.x, q.x),
-          y: Math.min(p.y, q.y),
-          right: Math.max(p.x, q.x),
-          bottom: Math.max(p.y, q.y),
-          flat: p.y === q.y,
-        };
+        const seg = segment(p, q);
         for (const box of boxes) {
           if (
             seg.x < box.x + box.width &&
@@ -227,20 +269,5 @@ export function route(nodes: Node[], edges: Diagram["edges"], labels: Box[]) {
       else l.side *= -1;
     }
   }
-  const paths = links.map(({ edge }, i) => {
-    const auto = best.paths[i]!;
-    const manual = edge.route;
-    const points =
-      manual &&
-      manual.length >= 2 &&
-      !distance(manual[0]!, auto[0]!) &&
-      !distance(manual.at(-1)!, auto.at(-1)!)
-        ? manual
-        : auto;
-    return { ...edge, points, path: rounded(points) };
-  });
-  const extra = paths.map((e) =>
-    enclose(e.points.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 }))),
-  );
-  return { sockets: best.sockets, edges: paths, extra };
+  return best;
 }

@@ -1,5 +1,7 @@
 import * as Schema from "effect/Schema";
 import { randomUUID } from "~/lib/utils";
+import { folded } from "./orthogonal";
+import { compactLayouts, interlocked } from "./compactLayout";
 import type { Point } from "./stroke";
 
 const item = { id: Schema.String, ink: Schema.Int };
@@ -14,6 +16,7 @@ export const Diagram = Schema.Struct({
       revision: Schema.optional(Schema.String),
       description: Schema.optional(Schema.String),
       column: Schema.optional(Schema.Int),
+      flexiblePorts: Schema.optional(Schema.Boolean),
       group: Schema.optional(Schema.String),
       handwriting: Schema.optional(Schema.Array(Schema.String)),
     }),
@@ -120,12 +123,18 @@ export function rect(b: Block & { slots?: number }) {
   ];
   return { x: b.x - width / 2, y: b.y - height / 2, width, height, texts };
 }
-export function groupRect(blocks: readonly Block[], text: string) {
+function groupRect(blocks: readonly Block[], text: string) {
   const r = enclose(blocks.map(rect));
+  const titleWidth = 32 + Array.from(text).length * 9;
+  // Keep a wide title over the first grid column so that it leaves
+  // both neighboring vertical channels free.
+  const x = blocks.some((b) => b.flexiblePorts)
+    ? Math.min(r.x - 22, Math.min(...blocks.map((b) => b.x)) - titleWidth / 2)
+    : r.x - 22;
   return {
-    x: r.x - 22,
+    x,
     y: r.y - 40,
-    width: Math.max(r.width + 44, 32 + Array.from(text).length * 9),
+    width: Math.max(r.x + r.width + 22 - x, titleWidth),
     height: r.height + 62,
   };
 }
@@ -271,7 +280,11 @@ function pack(items: Map<string, Box>, arcs: readonly { from: string; to: string
   return positions;
 }
 export function arrange(source: Diagram): Diagram {
-  const d = { ...source, edges: source.edges.map(({ route: _route, ...edge }) => edge) };
+  const d: Diagram = {
+    ...source,
+    blocks: source.blocks.map(({ flexiblePorts: _ports, ...block }) => block),
+    edges: source.edges.map(({ route: _route, ...edge }) => edge),
+  };
   const sized = sizedBlocks(d);
   // In an outline the order and indentation are authoritative. A wire going
   // upstream or across branches must never move the blocks into another column.
@@ -292,6 +305,22 @@ export function arrange(source: Diagram): Diagram {
       x += width + 88;
     }
     return { ...d, blocks: d.blocks.map((b) => ({ ...b, ...positions.get(b.id)! })) };
+  }
+  if (interlocked(sized, d.edges)) {
+    let cost = Infinity;
+    let best: Diagram | undefined;
+    for (const positions of compactLayouts(d, new Map(sized.map((b) => [b.id, rect(b)])))) {
+      const placed = sized.map((b) => ({ ...b, ...positions.get(b.id)!, flexiblePorts: true }));
+      const { nodes, labels } = geometry(placed, d.groups);
+      const result = folded(nodes, d.edges, labels);
+      if (!result || result.score >= cost) continue;
+      cost = result.score;
+      best = {
+        ...d,
+        blocks: d.blocks.map((b) => ({ ...b, ...positions.get(b.id)!, flexiblePorts: true })),
+      };
+    }
+    if (best) return best;
   }
   const outer = new Map(d.blocks.map((b) => [b.id, b.group ?? b.id]));
   const units = new Map<string, Box>();
@@ -325,4 +354,21 @@ export function arrange(source: Diagram): Diagram {
       return { ...b, x: p.x + offset.x, y: p.y + offset.y };
     }),
   };
+}
+
+export function geometry(sized: ReturnType<typeof sizedBlocks>, frames: Diagram["groups"]) {
+  const groups = frames.flatMap((g) => {
+    const children = sized.filter((b) => b.group === g.id);
+    if (!children.length) return [];
+    const box = groupRect(children, g.text);
+    const flexible = children.some((b) => b.flexiblePorts);
+    return [{ ...g, box, label: { x: box.x + 14, y: box.y + 18 }, flexible }];
+  });
+  const nodes = sized.map((b) => ({ ...b, box: rect(b) }));
+  const labels = groups.map((g) => ({
+    ...g.box,
+    width: g.flexible ? Math.min(g.box.width, 28 + Array.from(g.text).length * 9) : g.box.width,
+    height: 30,
+  }));
+  return { groups, nodes, labels };
 }

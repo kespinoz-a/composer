@@ -4,7 +4,7 @@ import type { Mark, Palette } from "./sketch";
 import {
   sizedBlocks,
   enclose,
-  groupRect,
+  geometry,
   rect,
   type Diagram,
   type Box,
@@ -38,19 +38,13 @@ export function scene(d: Diagram, marks: Mark[]) {
   const consumed = new Set(d.consumed);
   const ink = marks.filter((m) => !consumed.has(m.id));
   const sized = sizedBlocks(d);
-  const groups = d.groups.flatMap((g) => {
-    const children = sized.filter((b) => b.group === g.id);
-    if (!children.length) return [];
-    const box = groupRect(children, g.text);
-    return [{ ...g, box, label: { x: box.x + 14, y: box.y + 18 } }];
-  });
-  const nodes = sized.map((b) => ({ ...b, box: rect(b), writing: handwriting(b, byId) }));
-  const { sockets, edges, extra } = route(
-    nodes,
-    d.edges,
-    groups.map((g) => ({ ...g.box, height: 30 })),
-  );
-  const blocks = nodes.map((b) => ({ ...b, sockets: sockets.get(b.id)! }));
+  const { groups, nodes, labels } = geometry(sized, d.groups);
+  const { sockets, edges, extra } = route(nodes, d.edges, labels);
+  const blocks = nodes.map((b) => ({
+    ...b,
+    writing: handwriting(b, byId),
+    sockets: sockets.get(b.id)!,
+  }));
   const boxes: Box[] = [
     ...extra,
     ...ink.map((m) => m.bounds),
