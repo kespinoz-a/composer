@@ -3426,6 +3426,10 @@ export default function ChatView(props: ChatViewProps) {
       ...terminalShortcuts,
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
+      "sketchpad.toggle": ({ event }) => {
+        if (event.isComposing || event.keyCode === 229) return false;
+        if (!event.repeat) toggleSketchpad();
+      },
       "rightPanel.close": ({ event }) => {
         if (!activeRightPanelSurface) return false;
         if (!event.repeat) closeActiveRightPanelSurfaceStable();

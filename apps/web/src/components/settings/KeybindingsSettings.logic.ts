@@ -282,7 +282,7 @@ const KEYBINDING_GROUPS = [
     ],
   },
   { id: "threads", title: msg("Threads"), prefixes: ["thread", "chat", "pullRequest"] },
-  { id: "composer", title: msg("Composer"), prefixes: ["composer", "modelPicker"] },
+  { id: "composer", title: msg("Composer"), prefixes: ["composer", "modelPicker", "sketchpad"] },
   { id: "terminal", title: msg("Terminal"), prefixes: ["terminal"] },
   { id: "preview", title: msg("Preview & diff"), prefixes: ["preview", "diff"] },
   {
@@ -572,6 +572,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "sidebar.toggle": msg("Sidebar: Toggle"),
   "navigation.back": msg("Navigation: Back"),
   "navigation.forward": msg("Navigation: Forward"),
+  "sketchpad.toggle": msg("Toggle sketchpad"),
   "terminal.toggle": msg("Terminal: Toggle"),
   "terminal.split": msg("Terminal: Split"),
   "terminal.splitVertical": msg("Terminal: Split Vertical"),

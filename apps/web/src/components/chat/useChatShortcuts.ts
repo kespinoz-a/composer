@@ -40,6 +40,7 @@ export type ChatShortcutCommands = Partial<Record<KeybindingCommand, ChatShortcu
 
 /** Window-level commands the main chat still runs while focus is in its side chat pane. */
 const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
+  "sketchpad.toggle",
   "rightPanel.toggle",
   "rightPanel.close",
   "rightPanel.toggleMaximized",
@@ -299,6 +300,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       command === "rightPanel.close" ||
       command === "rightPanel.toggle" ||
       command === "rightPanel.toggleMaximized" ||
+      command === "sketchpad.toggle" ||
       command === "terminal.toggle";
     if (isBlockedByOpenLayer && doc.querySelector(OPEN_LAYER) !== null) return;
     if (command === "thread.stop" && deferEscapeStop(event, doc)) return;

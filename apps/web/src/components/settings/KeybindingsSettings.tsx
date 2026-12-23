@@ -35,10 +35,7 @@ import {
   type ServerRemoveKeybindingInput,
   type ServerUpsertKeybindingInput,
 } from "@t3tools/contracts";
-import {
-  mergeWithDefaultKeybindings,
-  parseKeybindingWhenExpression,
-} from "@t3tools/shared/keybindings";
+import { keybindingsForPlatform, parseKeybindingWhenExpression } from "@t3tools/shared/keybindings";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -1511,7 +1508,7 @@ function useKeybindingCatalog() {
   const sendShortcut = useClientSettings((settings) => settings.sendShortcut);
   const serverKeybindings = useSettingsScope().environment?.serverConfig?.keybindings;
   const m = useMessages();
-  const merged = mergeWithDefaultKeybindings(serverKeybindings ?? []);
+  const merged = keybindingsForPlatform(serverKeybindings ?? [], navigator.platform);
   return {
     commandOptions: buildKeybindingCommandOptions(merged, m),
     allRows: buildKeybindingRows(merged, navigator.platform, sendShortcut, m),

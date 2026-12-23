@@ -67,6 +67,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "sidebar.toggle",
   "navigation.back",
   "navigation.forward",
+  "sketchpad.toggle",
   "terminal.toggle",
   "terminal.split",
   "terminal.splitVertical",

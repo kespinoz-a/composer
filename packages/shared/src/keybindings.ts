@@ -11,6 +11,8 @@ import {
   THREAD_JUMP_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
 
+import { isMacPlatform } from "./keybindingMatching.ts";
+
 export {
   createKeybindingShortcutMatcher,
   ctrlShiftPunctuationKey,
@@ -70,6 +72,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+[", command: "navigation.back", when: "!terminalFocus" },
   { key: "mod+]", command: "navigation.forward", when: "!terminalFocus" },
   { key: "mod+j", command: "terminal.toggle" },
+  { key: "cmd+j", command: "sketchpad.toggle", when: "isMac" },
   { key: "mod+alt+b", command: "rightPanel.toggle" },
   { key: "mod+alt+e", command: "rightPanel.toggleMaximized" },
   { key: "mod+shift+b", command: "threadPanel.toggle", when: "!terminalFocus" },
@@ -594,6 +597,18 @@ export function mergeWithDefaultKeybindings(
   }
 
   return merged.slice(-MAX_KEYBINDINGS_COUNT);
+}
+
+// A server can serve Macs and PCs, and older ones send all their defaults.
+// Resolve the shared drawer shortcut on the client, retaining custom chords.
+export function keybindingsForPlatform(
+  custom: ResolvedKeybindingsConfig,
+  platform: string,
+): ResolvedKeybindingsConfig {
+  const merged = mergeWithDefaultKeybindings(custom);
+  if (!isMacPlatform(platform)) return merged;
+  const stock = DEFAULT_KEYBINDINGS_BY_COMMAND.get("terminal.toggle")![0]!;
+  return merged.filter((rule) => !sameResolvedKeybindingRule(rule, stock));
 }
 
 /**

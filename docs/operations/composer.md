@@ -53,7 +53,7 @@ Usage estimates how long the displayed allowance will last at two rates, the ave
 
 ## Sketchpad
 
-Click the pencil beside the paperclip. Sketchpad shares the bottom drawer with Terminal. Drag its top edge to resize it. Switching tabs keeps your shell running.
+Click the pencil beside the paperclip or press **⌘J** on Mac to open or close Sketchpad. It shares the bottom drawer with Terminal. Drag its top edge to resize it. Switching tabs keeps your shell running.
 
 Pick one of six colors and three pen widths. Scroll or pinch to zoom. Hold Space and drag, drag with the middle mouse button, or move two fingers together to pan. Click the zoom percentage to bring the drawing back into view.
 

@@ -4858,6 +4858,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     ) : null;
   // Resolved outside the footer's JSX: inline, the prompt becomes a dependency of the whole footer and every typed character rebuilds it.
+  const sketchpadShortcut = shortcutLabelForCommand(keybindings, "sketchpad.toggle");
   const alternateSendShortcutLabel = shortcutLabelForCommand(
     keybindings,
     "composer.sendAlternate",
@@ -5340,7 +5341,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     {composerAttachButton}
                     {props.onToggleSketchpad && (
                       <SharedTooltipTrigger
-                        label={gt`Sketchpad`}
+                        label={
+                          sketchpadShortcut
+                            ? gt`Sketchpad` + ` (${sketchpadShortcut})`
+                            : gt`Sketchpad`
+                        }
                         render={
                           <Button
                             type="button"
