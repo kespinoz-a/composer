@@ -25,6 +25,7 @@ export const Diagram = Schema.Struct({
       from: Schema.String,
       to: Schema.String,
       extra: Schema.optional(Schema.Boolean),
+      route: Schema.optional(Schema.Array(Schema.Struct({ x: Schema.Finite, y: Schema.Finite }))),
     }),
   ),
   consumed: Schema.Array(Schema.String),
@@ -204,27 +205,73 @@ export function vacancy(d: Diagram, block: Block): Block {
 // A cycle starts a new column at the first remaining item, so feedback loops always finish.
 function pack(items: Map<string, Box>, arcs: readonly { from: string; to: string }[]) {
   const remaining = new Set(items.keys());
-  const positions = new Map<string, Point>();
-  let x = 0;
+  const layers: string[][] = [];
   while (remaining.size) {
     const blocked = new Set(
       arcs.filter((a) => a.from !== a.to && remaining.has(a.from)).map((a) => a.to),
     );
     const layer = [...remaining].filter((id) => !blocked.has(id));
     if (!layer.length) layer.push(remaining.values().next().value!);
+    layers.push(layer);
+    for (const id of layer) remaining.delete(id);
+  }
+  const rank = new Map(layers.flatMap((layer, i) => layer.map((id) => [id, i] as const)));
+  // Put the longest return outside a fan, so feedback lanes can nest.
+  const feedback = new Map<string, number>();
+  for (const { from, to } of arcs) {
+    const span = rank.get(from)! - rank.get(to)!;
+    if (span > 0) feedback.set(from, Math.max(feedback.get(from) ?? 0, span));
+  }
+  for (const layer of layers) layer.sort((a, b) => (feedback.get(a) ?? 0) - (feedback.get(b) ?? 0));
+  // Sweep in both directions so merges can order their parents as well as
+  // forks ordering their children. Retain the current order on a tie.
+  const links = arcs.filter((e) => rank.get(e.from)! < rank.get(e.to)!);
+  const cost = (layer: string[], slots: Map<string, number[]>) => {
+    let n = 0;
+    for (let i = 0; i < layer.length; i++)
+      for (let j = i + 1; j < layer.length; j++) {
+        for (const a of slots.get(layer[i]!) ?? [])
+          for (const b of slots.get(layer[j]!) ?? []) if (a > b) n++;
+      }
+    return n;
+  };
+  for (const reverse of [false, true, false]) {
+    for (const layer of reverse ? layers.toReversed() : layers) {
+      if (layer.length < 2) continue;
+      const slots = new Map<string, number[]>();
+      for (const { from, to } of links) {
+        const id = reverse ? from : to;
+        if (!layer.includes(id)) continue;
+        const other = reverse ? to : from;
+        const neighbors = layers[rank.get(other)!]!;
+        const points = slots.get(id) ?? [];
+        points.push((neighbors.indexOf(other) + 0.5) / neighbors.length);
+        slots.set(id, points);
+      }
+      const mean = (id: string) => {
+        const v = slots.get(id);
+        return v ? v.reduce((a, b) => a + b, 0) / v.length : 0.5;
+      };
+      const sorted = layer.toSorted((a, b) => mean(a) - mean(b));
+      if (cost(sorted, slots) < cost(layer, slots)) layer.splice(0, layer.length, ...sorted);
+    }
+  }
+  const positions = new Map<string, Point>();
+  let x = 0;
+  for (const layer of layers) {
     const width = Math.max(...layer.map((id) => items.get(id)!.width));
     let y = -(layer.reduce((n, id) => n + items.get(id)!.height + 32, 0) - 32) / 2;
     for (const id of layer) {
       const r = items.get(id)!;
       positions.set(id, { x: x + (width - r.width) / 2 - r.x, y: y - r.y });
       y += r.height + 32;
-      remaining.delete(id);
     }
     x += width + 72;
   }
   return positions;
 }
-export function arrange(d: Diagram): Diagram {
+export function arrange(source: Diagram): Diagram {
+  const d = { ...source, edges: source.edges.map(({ route: _route, ...edge }) => edge) };
   const sized = sizedBlocks(d);
   // In an outline the order and indentation are authoritative. A wire going
   // upstream or across branches must never move the blocks into another column.

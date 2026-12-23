@@ -49,8 +49,11 @@ const storage = resolveStorage(typeof window !== "undefined" ? window.sessionSto
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(Document));
 
 export function loadSketch(key: string): Sketch {
-  const data = decode(storage.getItem(key));
-  return data._tag === "Some" && data.value.camera.scale > 0 ? data.value : emptySketch;
+  return readSketch(storage.getItem(key)) ?? emptySketch;
+}
+export function readSketch(raw: unknown) {
+  const data = decode(raw);
+  return data._tag === "Some" && data.value.camera.scale > 0 ? data.value : undefined;
 }
 
 export function saveSketch(key: string, sketch: Sketch) {

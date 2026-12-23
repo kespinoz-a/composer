@@ -115,6 +115,8 @@ import {
 } from "../appearanceFonts";
 import { useTerminalUiStateStore } from "~/terminalUiStateStore";
 import { useDrawerSize } from "./chat/useDrawerSize";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { browserPads } from "./sketchpad/tabRegistry";
 import { DrawerTabs } from "./chat/DrawerTabs";
 
 function writeSystemMessage(
@@ -1944,7 +1946,10 @@ export default function ThreadTerminalDrawer({
       <div className="flex h-11 shrink-0 items-center border-b border-border/60 px-2">
         <DrawerTabs
           active="terminal"
-          onSketchpad={() => useTerminalUiStateStore.getState().setSketchpadOpen(threadRef, true)}
+          onSketchpad={() => {
+            browserPads.get(scopedThreadKey(threadRef))?.reclaim();
+            useTerminalUiStateStore.getState().setSketchpadOpen(threadRef, true);
+          }}
         />
       </div>
     </>

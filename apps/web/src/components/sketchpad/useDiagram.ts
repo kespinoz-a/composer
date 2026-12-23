@@ -16,13 +16,15 @@ import {
   type Block,
 } from "./diagram";
 import { recognize } from "./recognize";
+import { slide } from "./routes";
 import { port, scene } from "./scene";
 import { changeSketch, contents, fit, type Sketch } from "./sketch";
 import { distance, type Point } from "./stroke";
 
 type Gesture = { start: Point; at: Point } & (
   | { kind: "move"; ids: string[] }
-  | { kind: "select" }
+  | { kind: "slide"; id: string; index: number; path: readonly Point[] }
+  | { kind: "select"; target: string | null }
   | { kind: "wire"; source: Block; side: number }
 );
 
@@ -43,7 +45,7 @@ export function useDiagram(
   const gt = useGT();
   const { diagram, marks } = contents(sketch.past);
   const { camera } = sketch;
-  const [pen, setPen] = useState(diagram.blocks.length === 0);
+  const [pen, setPen] = useState(false);
   const [selected, select] = useState<string[]>([]);
   const [edit, setEdit] = useState<{ id: string; created: boolean } | null>(null);
   const [gesture, drag] = useState<Gesture | null>(null);
@@ -54,13 +56,22 @@ export function useDiagram(
     drag(null);
     setMiss(false);
   };
+  const slideEdge = (
+    g: Extract<NonNullable<typeof gesture>, { kind: "slide" }>,
+    at: Point,
+  ): Diagram => {
+    const route = slide(g.path, g.index, { x: at.x - g.start.x, y: at.y - g.start.y });
+    return { ...diagram, edges: diagram.edges.map((e) => (e.id === g.id ? { ...e, route } : e)) };
+  };
   const active =
-    gesture?.kind === "move"
-      ? move(diagram, gesture.ids, {
-          x: gesture.at.x - gesture.start.x,
-          y: gesture.at.y - gesture.start.y,
-        })
-      : diagram;
+    gesture?.kind === "slide"
+      ? slideEdge(gesture, gesture.at)
+      : gesture?.kind === "move"
+        ? move(diagram, gesture.ids, {
+            x: gesture.at.x - gesture.start.x,
+            y: gesture.at.y - gesture.start.y,
+          })
+        : diagram;
   const drawing = scene(active, marks);
   const box = gesture?.kind === "select" ? marquee(gesture.start, gesture.at) : null;
   const within = (a: Point, b: Point) =>
@@ -128,14 +139,17 @@ export function useDiagram(
 
   const begin = (target: EventTarget, start: Point, shift: boolean) => {
     setMiss(false);
-    if (pen) return false;
     const el = (target as Element).closest("[data-part]");
     const id = el?.getAttribute("data-part");
+    if (shift) {
+      drag({ kind: "select", target: id ?? null, start, at: start });
+      return true;
+    }
+    if (pen) return false;
     const side = Number(el?.getAttribute("data-port"));
     if (!id) {
       select([]);
-      drag({ kind: "select", start, at: start });
-      return true;
+      return false;
     }
     const block = diagram.blocks.find((b) => b.id === id);
     if (block && side) {
@@ -143,8 +157,23 @@ export function useDiagram(
       drag({ kind: "wire", source: block, side, start, at: start });
       return true;
     }
-    if (shift) {
-      select(selected.includes(id) ? selected.filter((i) => i !== id) : [...selected, id]);
+    const edge = drawing.edges.find((e) => e.id === id);
+    if (edge) {
+      select([id]);
+      let index = 0,
+        nearest = Infinity;
+      for (let i = 0; i < edge.points.length - 1; i++) {
+        const a = edge.points[i]!,
+          b = edge.points[i + 1]!;
+        const offset = (v: number, p: number, q: number) =>
+          Math.max(0, Math.min(p, q) - v, v - Math.max(p, q));
+        const d = Math.hypot(offset(start.x, a.x, b.x), offset(start.y, a.y, b.y));
+        if (d < nearest) {
+          index = i;
+          nearest = d;
+        }
+      }
+      drag({ kind: "slide", id, index, start, at: start, path: edge.points });
       return true;
     }
     const ids = selected.includes(id) ? selected : [id];
@@ -165,11 +194,22 @@ export function useDiagram(
   const finish = (at: Point) => {
     if (!gesture) return;
     drag(null);
+    const clicked = distance(gesture.start, at) * camera.scale < 4;
     if (gesture.kind === "select") {
-      select(within(gesture.start, at));
+      const id = gesture.target;
+      if (clicked && id)
+        select(selected.includes(id) ? selected.filter((i) => i !== id) : [...selected, id]);
+      else select(within(gesture.start, at));
       return;
     }
-    const clicked = distance(gesture.start, at) * camera.scale < 4;
+    if (gesture.kind === "slide") {
+      const a = gesture.path[gesture.index]!,
+        b = gesture.path[gesture.index + 1]!;
+      const axis = a.x === b.x ? "x" : "y";
+      if (Math.abs(at[axis] - gesture.start[axis]) * camera.scale >= 2)
+        commit(slideEdge(gesture, at));
+      return;
+    }
     if (gesture.kind === "move") {
       if (!clicked)
         commit(

@@ -3,6 +3,8 @@ import {
   ChevronDown,
   CopyIcon,
   CornerDownLeft,
+  ExternalLink,
+  PanelBottom,
   Frame,
   Group,
   ListTree,
@@ -29,6 +31,8 @@ import {
 } from "../ui/anchoredCopyToast";
 import type { DiagramRequest } from "./agentDiagram";
 import { importDiagram } from "./importDiagram";
+import { openTab } from "./openTab";
+import { toastManager } from "../ui/toast";
 import { useTheme } from "~/hooks/useTheme";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { isMacPlatform } from "~/lib/utils";
@@ -104,9 +108,13 @@ export default function SketchpadPanel({
   onAttach,
   onOpenTerminal,
   onHide,
+  tab,
+  onDrawerChange,
   ...sizing
 }: {
   threadKey: string;
+  tab?: { initial: Sketch; change: (s: Sketch) => void };
+  onDrawerChange?: (open: boolean) => void;
   request: DiagramRequest | null;
   onOpened: () => void;
   onAttach: AttachPreviewFile | undefined;
@@ -125,7 +133,11 @@ export default function SketchpadPanel({
   });
   const copyLabel = isCopied ? gt`Copied` : gt`Copy image`;
   const view = useOwnerWindow();
-  const { drawerRef, resizeHandle, style } = useDrawerSize(sizing);
+  const { drawerRef, resizeHandle, style } = useDrawerSize({
+    ...sizing,
+    isPanel: !!tab,
+    visible: !tab,
+  });
   const { resolvedTheme } = useTheme();
   const palette = palettes[resolvedTheme];
   const colors = [
@@ -142,7 +154,14 @@ export default function SketchpadPanel({
   const surface = useRef<SVGSVGElement>(null);
   const [busy, setBusy] = useState(false);
   const key = "composer:sketchpad:v1:" + threadKey;
-  const [sketch, update] = useState(() => loadSketch(key));
+  const [sketch, update] = useState(() => tab?.initial ?? loadSketch(key));
+  const latest = useRef(sketch);
+  const cancelOpening = useRef<(() => void) | undefined>(undefined);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hand over the latest committed drawing even when browser startup takes time.
+  useLayoutEffect(() => {
+    latest.current = sketch;
+    tab?.change(sketch);
+  }, [sketch, tab]);
   const [outline, setOutline] = useState<{
     base: ReturnType<typeof outlineOf>;
     text: string;
@@ -158,24 +177,26 @@ export default function SketchpadPanel({
       ? [...drawing.blocks, ...drawing.groups, ...drawing.edges].find((o) => o.id === selection[0])
       : undefined;
   const mac = isMacPlatform(view.navigator.platform);
-  const hint = gt`Scroll to zoom. Hold Space and drag to pan. Press Enter to add the drawing to chat.`;
+  const hint = gt`Drag to pan. Shift-drag or ⌘-drag to select. Scroll to zoom. Enter adds to chat.`;
   const save = useEffectEvent(() => saveSketch(key, sketch));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- save session drawings on tab changes and reloads.
   useLayoutEffect(() => {
+    if (tab) return;
     const persist = () => save();
     view.addEventListener("pagehide", persist);
     return () => {
       view.removeEventListener("pagehide", persist);
+      cancelOpening.current?.();
       persist();
     };
-  }, [view]);
+  }, [view, tab]);
   const focus = () => surface.current?.focus({ preventScroll: true });
   const beginOutline = () => {
     tools.choosePen(false);
     const base = outlineOf(contents(sketch.past).diagram, gt`Block`);
     setOutline({ initial: sketch, base, text: base.text, missing: [] });
   };
-  const refitOnExit = useRef(false);
+  const refitOnExit = useRef(!!tab);
   const exitOutline = (cancel: boolean) => {
     refitOnExit.current = !cancel;
     if (cancel && outline) update(outline.initial);
@@ -231,7 +252,7 @@ export default function SketchpadPanel({
     <aside
       data-sketchpad=""
       ref={drawerRef}
-      style={style}
+      style={tab ? { flex: 1 } : style}
       className="@container/pad relative z-45 flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden border-t border-foreground/17 bg-background select-none"
       onKeyDown={(event) => {
         if (
@@ -255,7 +276,7 @@ export default function SketchpadPanel({
           if (e.detail > 0 && !editingOutline) focus();
         }}
       >
-        <DrawerTabs active="sketchpad" onTerminal={onOpenTerminal} />
+        {!tab && <DrawerTabs active="sketchpad" onTerminal={onOpenTerminal} />}
         <Tool
           label={gt`Outline`}
           caption={gt`Outline`}
@@ -283,7 +304,7 @@ export default function SketchpadPanel({
               />
               <Tool
                 label={gt`Select`}
-                hint={gt`Drag around blocks to select them. Double-click to edit a label.`}
+                hint={gt`Shift-drag to select blocks. Double-click to edit a label.`}
                 icon={MousePointer2}
                 active={!tools.pen}
                 onClick={() => tools.choosePen(false)}
@@ -416,7 +437,31 @@ export default function SketchpadPanel({
               <CornerDownLeft className="size-3.5" />
             </SharedTooltipTrigger>
           </ButtonGroup>
-          <Tool label={gt`Hide sketchpad`} icon={ChevronDown} onClick={onHide} />
+          {tab ? (
+            <Tool label={gt`Return to drawer`} icon={PanelBottom} onClick={onHide} />
+          ) : (
+            <>
+              {onDrawerChange && (!window.desktopBridge || mac) && (
+                <Tool
+                  icon={ExternalLink}
+                  label={gt`Open in browser`}
+                  onClick={() => {
+                    const cancel = openTab(
+                      threadKey,
+                      () => latest.current,
+                      resolvedTheme,
+                      onDrawerChange,
+                      () =>
+                        toastManager.add({ type: "error", title: gt`Unable to open in browser` }),
+                      gt`Unable to add to chat`,
+                    );
+                    if (cancel) cancelOpening.current = cancel;
+                  }}
+                />
+              )}
+              <Tool label={gt`Hide sketchpad`} icon={ChevronDown} onClick={onHide} />
+            </>
+          )}
         </div>
       </div>
       <div className="flex min-h-0 flex-1">

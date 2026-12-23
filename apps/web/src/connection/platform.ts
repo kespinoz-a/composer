@@ -729,7 +729,12 @@ export function secondaryRegistrationsToRetainAfterTopologyRead(
 const layerPlatformConnectionSource = Layer.effect(
   PlatformConnectionSource.PlatformConnectionSource,
   Effect.gen(function* () {
-    if (isHostedStaticApp() || isLocalEnvironmentDisabled()) {
+    // The standalone Sketchpad only receives its drawing from the owning tab.
+    if (
+      isHostedStaticApp() ||
+      isLocalEnvironmentDisabled() ||
+      globalThis.location?.pathname === "/sketchpad.html"
+    ) {
       return PlatformConnectionSource.PlatformConnectionSource.of({
         registrations: Stream.empty,
       });

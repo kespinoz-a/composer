@@ -107,6 +107,7 @@ export function readOutline(source: string, base: ReturnType<typeof outlineOf>, 
       from,
       to,
       extra,
+      route: kept?.route,
       ink: kept?.ink ?? blocks.find((b) => b.id === from)?.ink ?? ink,
     });
   };

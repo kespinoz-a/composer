@@ -116,12 +116,15 @@ export function DrawingSurface({
       return;
     }
     const p = sample(camera, rect, event.nativeEvent);
-    if (!tools.pen) {
+    const selecting = event.shiftKey || event.metaKey;
+    if (!tools.pen && !selecting) {
       const element = (event.target as Element).closest("[data-part]");
       const id = element?.getAttribute("data-part");
       const last = lastPress.current;
       lastPress.current =
-        id && !element?.hasAttribute("data-port") ? { id, time: event.timeStamp, point: p } : null;
+        id && !element?.hasAttribute("data-port") && !element?.hasAttribute("data-edge")
+          ? { id, time: event.timeStamp, point: p }
+          : null;
       if (
         id &&
         lastPress.current &&
@@ -135,7 +138,11 @@ export function DrawingSurface({
         return;
       }
     }
-    if (tools.begin(event.target, p, event.shiftKey)) return;
+    if (tools.begin(event.target, p, selecting)) return;
+    if (!tools.pen) {
+      setPanning(true);
+      return;
+    }
     const samples: Sample[] = [];
     appendSample(samples, p, event.timeStamp, camera.scale);
     drawing.current = {
@@ -216,12 +223,12 @@ export function DrawingSurface({
       ref={surface}
       role="application"
       aria-label={gt`Sketchpad`}
-      aria-description={gt`Scroll to zoom. Hold Space and drag to pan. Press Enter to add the drawing to chat.`}
+      aria-description={gt`Drag to pan. Shift-drag or ⌘-drag to select. Scroll to zoom. Enter adds to chat.`}
       tabIndex={0}
       className="block min-h-0 w-full flex-1 touch-none select-none outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       style={{
         backgroundColor: palette.paper,
-        cursor: panning ? "grabbing" : grab ? "grab" : tools.pen ? "crosshair" : "default",
+        cursor: panning ? "grabbing" : grab ? "grab" : tools.pen ? "crosshair" : "grab",
       }}
       onPointerDown={down}
       onPointerMove={move}

@@ -312,6 +312,7 @@ import {
 } from "../composerDraftStore";
 import { type TerminalContextDraft } from "../lib/terminalContext";
 import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { browserPads, registerPad } from "./sketchpad/tabRegistry";
 import { SketchpadLink, type DiagramRequest } from "./sketchpad/agentDiagram";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useKnownTerminalSessions, useThreadRunningTerminalIds } from "../state/terminalSessions";
@@ -2336,10 +2337,12 @@ export default function ChatView(props: ChatViewProps) {
   const [diagramRequest, requestDiagram] = useState<DiagramRequest | null>(null);
   const openDiagram = useStableCallback((request: DiagramRequest) => {
     if (request.threadKey !== routeThreadKey || embedded) return;
+    browserPads.get(routeThreadKey)?.reclaim();
     requestDiagram(request);
     useTerminalUiStateStore.getState().setSketchpadOpen(routeThreadRef, true);
   });
   const toggleSketchpad = useStableCallback(() => {
+    browserPads.get(routeThreadKey)?.reclaim();
     useTerminalUiStateStore.getState().setSketchpadOpen(routeThreadRef, !sketchpadOpen);
     if (sketchpadOpen) scheduleComposerFocusStable();
   });
@@ -3879,6 +3882,11 @@ export default function ChatView(props: ChatViewProps) {
         pendingDraftWork.end(draftKey);
       });
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- bind the detached canvas only to the chat that owns this draft.
+  useLayoutEffect(() => {
+    if (!embedded && !backgroundThread && canAttachPreviewFile)
+      return registerPad(routeThreadKey, onAttachPreviewFile);
+  }, [embedded, backgroundThread, canAttachPreviewFile, routeThreadKey, onAttachPreviewFile]);
   const steerShortcuts = effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
     context: { terminalFocus: false },
   });
@@ -4940,6 +4948,9 @@ export default function ChatView(props: ChatViewProps) {
               composerHeight={composerReservedHeight}
               onHeightChange={resizeSketchpad}
               onHide={toggleSketchpad}
+              onDrawerChange={(open) =>
+                useTerminalUiStateStore.getState().setSketchpadOpen(routeThreadRef, open)
+              }
               onOpenTerminal={
                 activeProject && activeThreadRef && (canOperateTerminal || canReadTerminal)
                   ? toggleTerminalVisibilityStable

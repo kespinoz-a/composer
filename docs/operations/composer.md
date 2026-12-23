@@ -55,7 +55,9 @@ Usage estimates how long the displayed allowance will last at two rates, the ave
 
 Click the pencil beside the paperclip or press **⌘J** on Mac to open or close Sketchpad. It shares the bottom drawer with Terminal. Drag its top edge to resize it. Switching tabs keeps your shell running.
 
-Pick one of six colors and three pen widths. Scroll or pinch to zoom. Hold Space and drag, drag with the middle mouse button, or move two fingers together to pan. Click the zoom percentage to bring the drawing back into view.
+Choose **Open in browser** beside **Add to chat** for a full tab in your default browser. The drawing and undo history follow you. Keep Composer running. You can switch chats while you draw. To attach the drawing, switch back to its original chat. Close the tab, choose **Return to drawer** or press **⌘J** in the original chat to bring the drawing back.
+
+Drag empty space to pan. Hold **Shift** or **⌘** and drag to select blocks. Choose **Pen** to draw with one of six colors and three pen widths. Hold Space and drag to pan while drawing. Scroll or pinch to zoom. Click the zoom percentage to bring the drawing back into view.
 
 With the sketchpad focused, **⌘Z** steps back to a pause, corner or bend. Long sweeps unwind in sections. **⇧⌘Z** restores a section. Use Ctrl in place of ⌘ on Windows or Linux. Clearing the drawing is also undoable.
 
@@ -68,11 +70,22 @@ Input
     Archive
 ```
 
-Choose **Done** to work on the canvas. Double-click a block to edit its name and description. Click a socket to grow a branch, or drag to a block to add a wire. Drag around blocks with **Select**, then choose **Group** and give the frame a name. **Arrange** tidies the layout.
+Choose **Done** to work on the canvas. Double-click a block to edit its name and description. Click a socket to grow a branch, or drag to a block to add a wire. Drag a wire segment sideways to move it while keeping both ends connected. **Arrange** orders branches to reduce crossings and resets manual wire adjustments. **⌘Z** undoes either action. Select several blocks and choose **Group** to give them a shared frame.
 
 For a rough diagram, draw closed boxes and lines between them, then choose **Convert**. Handwriting inside a box stays attached as ink until you type a name. Unmatched strokes stay on the canvas. One undo restores the sketch.
 
 Press **Enter** on the canvas or choose **Add to chat** to attach the whole drawing to your draft, including anything outside the current view. The grid stays out of the image. Review the draft and send it when ready. Each chat keeps a separate editable sketch in this window’s session. Attach it before closing the window if you want to keep a copy.
+
+### Browser tabs for a custom Mac frontend
+
+The web app uses a same-origin tab. On Mac, the desktop app and browser use separate storage. Install the on-demand bridge once per custom frontend folder with Node 22 or newer and the repo dependencies installed. Substitute your active frontend directory if it differs.
+
+```sh
+(cd scripts && vp run sketchpad:browser)
+python3 scripts/composer-sketchpad-browser.py "$(command -v node)" "$HOME/Library/Application Support/Composer Frontends/Current" .t3/sketchpad-browser.cjs
+```
+
+The per-user LaunchAgent listens on `127.0.0.1:43127`. It serves the drawing page and passes messages between a pair of sockets per sketch. It stores no drawings. The helper exits when idle. To remove it, close any open drawing tabs and run `python3 scripts/composer-sketchpad-browser.py remove`.
 
 ## Linear board (experimental)
 
