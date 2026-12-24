@@ -494,7 +494,7 @@ type SortableThreadRowBag = Pick<
   "listeners" | "setNodeRef" | "transform" | "transition" | "isDragging"
 >;
 
-function useActiveRowTint(thread: ScopedThreadRef, active: boolean) {
+export function useActiveRowTint(thread: ScopedThreadRef | null, active: boolean) {
   const character = useThreadCharacter(active ? thread : null);
   if (!character) return undefined;
   return {
@@ -805,6 +805,8 @@ type SidebarThreadRowProps = {
   groupTint?: ProjectIconColor | undefined;
   layout: SidebarRowLayout;
   inIssueGroup?: boolean | undefined;
+  /** A question marks the row like a finished run: a folder never moves it to the top instead. */
+  inComposerFolder?: boolean | undefined;
   groupIssue?: NonNullable<SidebarThreadSummary["issues"]>[number] | null | undefined;
   navigationParent?: string | undefined;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
@@ -1181,6 +1183,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const compact = props.layout === DEFAULT_SIDEBAR_ROW_LAYOUT;
   const fixedActions = compact && variantAction === "settle";
   const attention = threadAttentionKind(status);
+  const calls = isUnread || (props.inComposerFolder === true && attention === "attention");
   const activeTint = useActiveRowTint(threadRef, props.isActive);
   const working = isThreadCharacterWorking(thread, attention);
   const character = compact ? <ThreadCharacter thread={threadRef} working={working} /> : null;
@@ -1306,7 +1309,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className={cn(
         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
-        isUnread ? "font-semibold" : "font-normal",
+        calls ? "font-semibold" : "font-normal",
         compact && "text-xs leading-5",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
@@ -2115,7 +2118,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
-        {isUnread ? <UnreadTurnMark /> : null}
+        {calls ? <UnreadTurnMark /> : null}
         {/* Set through a class, not an inline height: without app CSS (browser tests), the
             unstyled contents would overflow a fixed height onto the next card. */}
         <div

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { type RefObject, useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
 import type { ThreadContextDropRef } from "./threadContextDrop.logic";
@@ -35,11 +35,18 @@ export function useThreadContextDrop(
 const DROP_TARGET_ATTRIBUTE = "data-thread-context-drop";
 const DROP_OVER_ATTRIBUTE = "data-thread-context-over";
 
-export interface ThreadContextDragGhost {
-  readonly x: number;
-  readonly y: number;
+export interface ThreadContextDragLabel {
   readonly title: string;
   readonly count: number;
+  /** The agent whose character leads the label. Null shows no picture. */
+  readonly thread?: ScopedThreadRef | null;
+  /** What a drop here does, when the list cannot show it. */
+  readonly note?: string;
+}
+
+export interface ThreadContextDragGhost extends ThreadContextDragLabel {
+  readonly x: number;
+  readonly y: number;
 }
 
 let ghost: ThreadContextDragGhost | null = null;
@@ -74,7 +81,7 @@ function findDropTarget(point: { x: number; y: number }): HTMLElement | null {
 
 export function moveThreadContextDrag(
   point: { x: number; y: number },
-  label: { title: string; count: number },
+  label: ThreadContextDragLabel,
 ) {
   const target = findDropTarget(point);
   if (target !== overTarget) {
