@@ -1,4 +1,3 @@
-import { IMAGE_ATTACHMENT_MAX_EDGE } from "@t3tools/client-runtime/image-attachment-size";
 import * as Schema from "effect/Schema";
 import { addStrokePoint, openStrokePath, startStroke, strokeBounds } from "~/lib/annotationStroke";
 import { createCanvas } from "~/lib/imageCanvas";
@@ -6,20 +5,8 @@ import { encodeCanvas } from "~/lib/imageCompression";
 import { randomUUID } from "~/lib/utils";
 import { resolveStorage } from "~/lib/storage";
 import { Diagram, blank } from "./diagram";
-import { paint, type Scene } from "./scene";
+import { paintPicture, pictureSize, type Palette, type Scene } from "./scene";
 import { type Point, type Sample, splitStroke } from "./stroke";
-
-export const palettes = {
-  dark: {
-    paper: "#101113",
-    colors: ["#f1f1f2", "#649bff", "#ff8076", "#ffca6e", "#6bdbb0", "#c198ff"],
-  },
-  light: {
-    paper: "#fafafa",
-    colors: ["#212227", "#1d65e5", "#d63730", "#bc7300", "#00865e", "#8451d4"],
-  },
-};
-export type Palette = typeof palettes.dark;
 
 const Mark = Schema.Struct({
   id: Schema.String,
@@ -60,6 +47,12 @@ export function saveSketch(key: string, sketch: Sketch) {
   if (sketch.past.length || sketch.future.length) storage.setItem(key, JSON.stringify(sketch));
   else storage.removeItem(key);
 }
+
+/** The newest agent drawing a pad has shown, so the pad brings in only what it hasn't. */
+export const shownDrawing = {
+  get: (key: string) => storage.getItem(`${key}:shown`),
+  set: (key: string, id: string) => storage.setItem(`${key}:shown`, id),
+};
 
 function smoothPath(points: Point[]) {
   const path = startStroke(points[0]!);
@@ -131,25 +124,10 @@ export function fit(box: Scene["bounds"], view: DOMRect): Camera {
 export async function exportSketch(drawing: Scene, palette: Palette, error: string) {
   const box = drawing.bounds;
   if (!box) throw new Error(error);
-  const longest = Math.max(box.width, box.height);
-  const pad = Math.max(12, longest * 0.055);
-  const scale = Math.min(
-    IMAGE_ATTACHMENT_MAX_EDGE / (longest + 2 * pad),
-    Math.max(2, 512 / (longest + 2 * pad)),
-  );
-  const width = Math.min(IMAGE_ATTACHMENT_MAX_EDGE, Math.ceil((box.width + 2 * pad) * scale));
-  const height = Math.min(IMAGE_ATTACHMENT_MAX_EDGE, Math.ceil((box.height + 2 * pad) * scale));
-  const target = createCanvas(width, height, "srgb");
+  const size = pictureSize(box);
+  const target = createCanvas(size.width, size.height, "srgb");
   if (!target) throw new Error(error);
-  const ctx = target.context;
-  ctx.fillStyle = palette.paper;
-  ctx.fillRect(0, 0, width, height);
-  ctx.translate(width / 2, height / 2);
-  ctx.scale(scale, scale);
-  ctx.translate(-box.x - box.width / 2, -box.y - box.height / 2);
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  paint(ctx, drawing, palette);
+  paintPicture(target.context, drawing, box, palette);
   const blob = await encodeCanvas(target.canvas, "srgb", 1, "image/png");
   if (!blob) throw new Error(error);
   return new File([blob], "Sketch.png", { type: "image/png" });

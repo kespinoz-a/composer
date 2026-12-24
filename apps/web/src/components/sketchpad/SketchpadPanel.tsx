@@ -47,14 +47,14 @@ import { LabelEditor } from "./DiagramLayer";
 import { useDiagram } from "./useDiagram";
 import { OutlineEditor } from "./OutlineEditor";
 import { outlineOf, readOutline } from "./outline";
-import { scene } from "./scene";
+import { palettes, scene } from "./scene";
 import {
   changeSketch,
   contents,
   exportSketch,
   fit,
   loadSketch,
-  palettes,
+  shownDrawing,
   saveSketch,
   zoom,
   type Sketch,
@@ -104,6 +104,7 @@ function Tool({
 export default function SketchpadPanel({
   threadKey,
   request,
+  newest = null,
   onOpened,
   onAttach,
   onOpenTerminal,
@@ -115,7 +116,10 @@ export default function SketchpadPanel({
   threadKey: string;
   tab?: { initial: Sketch; change: (s: Sketch) => void };
   onDrawerChange?: (open: boolean) => void;
+  /** The drawing the user asked for in the chat. */
   request: DiagramRequest | null;
+  /** The latest drawing an agent made in this chat. */
+  newest?: DiagramRequest | null;
   onOpened: () => void;
   onAttach: AttachPreviewFile | undefined;
   onOpenTerminal: (() => void) | undefined;
@@ -215,16 +219,34 @@ export default function SketchpadPanel({
   const openDiagram = useEffectEvent((incoming: DiagramRequest) => {
     const rect = surface.current?.getBoundingClientRect();
     if (!rect || incoming.threadKey !== threadKey) return;
-    tools.choosePen(false);
     setOutline(null);
     update(importDiagram(sketch, incoming, rect));
+    if (incoming !== request) {
+      tools.clearSelection();
+      return;
+    }
+    tools.choosePen(false);
     focus();
     onOpened();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the drawer loads lazily, so fit the requested diagram once its canvas has dimensions.
+  const bringIn = useEffectEvent(() => {
+    const incoming = request ?? (newest?.id === shownDrawing.get(key) ? null : newest);
+    if (newest) shownDrawing.set(key, newest.id);
+    if (incoming) openDiagram(incoming);
+  });
+  const newestId = newest?.id;
+  const typing = editingOutline || !!editor;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the drawer loads lazily, so a drawing is fitted once its canvas has dimensions, and one that arrives while the user edits waits for them.
   useLayoutEffect(() => {
-    if (request) openDiagram(request);
-  }, [request]);
+    if (!request && (!newestId || typing)) return;
+    if (request || !surface.current?.matches(":active")) {
+      bringIn();
+      return;
+    }
+    const afterStroke = () => requestAnimationFrame(() => bringIn());
+    view.addEventListener("pointerup", afterStroke, { once: true });
+    return () => view.removeEventListener("pointerup", afterStroke);
+  }, [request, newestId, typing, view]);
   const editOutline = (text: string) => {
     if (!outline) return;
     const { diagram, missing } = readOutline(text, outline.base, ink);

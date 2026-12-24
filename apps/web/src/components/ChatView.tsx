@@ -313,7 +313,7 @@ import {
 import { type TerminalContextDraft } from "../lib/terminalContext";
 import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { browserPads, registerPad } from "./sketchpad/tabRegistry";
-import { SketchpadLink, type DiagramRequest } from "./sketchpad/agentDiagram";
+import { readAgentDiagram, SketchpadLink, type DiagramRequest } from "./sketchpad/agentDiagram";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useKnownTerminalSessions, useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
@@ -2335,6 +2335,15 @@ export default function ChatView(props: ChatViewProps) {
     useComposerFocus(composerRef);
   const sketchpadOpen = Boolean(terminalUiState.sketchpadOpen);
   const [diagramRequest, requestDiagram] = useState<DiagramRequest | null>(null);
+  // Two steps, so the drawing keeps its identity while the thread streams.
+  const newestDrawing = sketchpadOpen
+    ? serverVisibleTurnItems.findLast((row) => readAgentDiagram(row) !== undefined)
+    : undefined;
+  const newestDiagram = newestDrawing && readAgentDiagram(newestDrawing);
+  const newestRequest: DiagramRequest | null =
+    newestDrawing && newestDiagram
+      ? { id: newestDrawing.item.id, diagram: newestDiagram, threadKey: routeThreadKey }
+      : null;
   const openDiagram = useStableCallback((request: DiagramRequest) => {
     if (request.threadKey !== routeThreadKey || embedded) return;
     browserPads.get(routeThreadKey)?.reclaim();
@@ -4941,6 +4950,7 @@ export default function ChatView(props: ChatViewProps) {
           <Suspense fallback={null}>
             <SketchpadPanel
               request={diagramRequest?.threadKey === routeThreadKey ? diagramRequest : null}
+              newest={newestRequest}
               onOpened={() => requestDiagram(null)}
               key={routeThreadKey}
               threadKey={routeThreadKey}

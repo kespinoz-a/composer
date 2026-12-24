@@ -1,3 +1,4 @@
+import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/models";
 import { createContext } from "react";
 import * as Schema from "effect/Schema";
 import { diagramError, SketchpadDiagram } from "@t3tools/shared/sketchpad";
@@ -7,11 +8,8 @@ export type DiagramRequest = { id: string; diagram: SketchpadDiagram; threadKey:
 export const SketchpadLink = createContext<((request: DiagramRequest) => void) | null>(null);
 
 const decode = Schema.decodeUnknownOption(SketchpadDiagram);
-export function readAgentDiagram(item: {
-  toolName: string | null;
-  input: unknown;
-  output?: unknown;
-}) {
+export function readAgentDiagram({ item, visibility }: ThreadStructureVisibleTurnItem) {
+  if (item.type !== "dynamic_tool" || item.status !== "completed" || visibility !== "local") return;
   if (
     item.toolName !== "composer_sketchpad.draw_block_diagram" &&
     item.toolName !== "mcp__composer_sketchpad__draw_block_diagram" &&

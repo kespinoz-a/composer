@@ -1,6 +1,6 @@
 import { randomUUID } from "~/lib/utils";
-import { scene } from "./scene";
-import { contents, exportSketch, palettes, readSketch, saveSketch, type Sketch } from "./sketch";
+import { palettes, scene } from "./scene";
+import { contents, exportSketch, readSketch, saveSketch, type Sketch } from "./sketch";
 import { localOrigin, tabLink } from "./tabLink";
 import { browserPads, activePads } from "./tabRegistry";
 

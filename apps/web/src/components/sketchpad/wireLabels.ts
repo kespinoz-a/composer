@@ -7,12 +7,22 @@ type Node = Point & { id: string; box: Box; ink: number };
 
 const lineHeight = 15;
 export const labelFont = "500 12px system-ui";
-const metrics =
-  typeof OffscreenCanvas === "undefined" ? null : new OffscreenCanvas(1, 1).getContext("2d");
-if (metrics) metrics.font = labelFont;
+// Widths of U+0020 to U+007E in labelFont on a Mac. Measuring here instead would break lines
+// differently on each machine, and an agent would be shown another drawing than the user gets.
+const widths = [
+  3.27, 3.93, 6.13, 7.74, 7.74, 11.59, 8.68, 3.79, 4.79, 4.79, 5.72, 7.74, 3.79, 5.72, 3.79, 3.79,
+  7.8, 5.78, 7.42, 7.71, 7.91, 7.62, 7.85, 6.99, 7.91, 7.85, 3.79, 3.79, 7.74, 7.74, 7.74, 6.35,
+  11.06, 8.34, 8.05, 8.7, 8.81, 7.26, 6.98, 9.02, 9.09, 3.43, 6.73, 8.13, 6.93, 10.63, 9.02, 9.32,
+  7.79, 9.32, 8.02, 7.81, 7.72, 8.95, 8.29, 11.8, 8.37, 8.1, 8, 4.79, 3.79, 4.79, 7.74, 7.19, 6,
+  6.79, 7.53, 6.84, 7.53, 6.99, 4.54, 7.47, 7.25, 3.14, 3.14, 6.77, 3.22, 10.71, 7.19, 7.22, 7.49,
+  7.48, 4.81, 6.47, 4.58, 7.19, 6.68, 9.61, 6.54, 6.75, 6.59, 4.79, 3.28, 4.79, 7.74,
+];
 
 function widthOf(text: string) {
-  return Math.ceil(metrics?.measureText(text).width ?? Array.from(text).length * 7.4);
+  let width = 0;
+  for (const c of text)
+    width += widths[c.codePointAt(0)! - 32] ?? (/[^\u0000-\u02ff]/u.test(c) ? 12 : 7.8);
+  return Math.ceil(width);
 }
 
 // Break at word boundaries where possible, then split long identifiers.

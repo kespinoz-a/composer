@@ -1,58 +1,61 @@
-import { sketchpadColors } from "@t3tools/shared/sketchpad";
-import { randomUUID } from "~/lib/utils";
 import type { DiagramRequest } from "./agentDiagram";
-import { arrange, blockAt, remove, type Diagram } from "./diagram";
+import { layoutDiagram } from "./agentLayout";
+import { enclose, remove, type Block, type Diagram } from "./diagram";
 import { scene } from "./scene";
 import { changeSketch, contents, fit, type Sketch } from "./sketch";
 
-function layout({ id, diagram }: DiagramRequest): Diagram {
-  const groups = new Map<string, Diagram["groups"][number]>();
-  const blocks = diagram.blocks.map(({ name, color, description, group, note }) => {
-    const ink = sketchpadColors.indexOf(color ?? "neutral");
-    if (group && !groups.has(group)) groups.set(group, { id: randomUUID(), ink, text: group });
-    return {
-      ...blockAt({ x: 0, y: 0 }, ink, name, note),
-      description,
-      group: group ? groups.get(group)!.id : undefined,
-      revision: id,
-    };
-  });
-  const byName = new Map(blocks.map((b) => [b.text, b]));
-  const edges = diagram.arrows.map(({ from, to, color, label }) => {
-    const source = byName.get(from)!;
-    return {
-      id: randomUUID(),
-      from: source.id,
-      to: byName.get(to)!.id,
-      label,
-      ink: color ? sketchpadColors.indexOf(color) : source.ink,
-    };
-  });
-  return arrange({ blocks, groups: [...groups.values()], edges, consumed: [] });
-}
+const boundsOf = (diagram: Diagram, keep: (block: Block) => boolean) =>
+  scene(
+    remove(
+      diagram,
+      diagram.blocks.filter((b) => !keep(b)).map((b) => b.id),
+    ),
+    [],
+  ).bounds;
 
+/**
+ * Puts an agent's drawing in the sketch and looks at it. A drawing with a title already here
+ * replaces that one. Others, and the user's own work, stay where they are. The whole swap,
+ * including any edited connections, is one undo step.
+ */
 export function importDiagram(sketch: Sketch, request: DiagramRequest, view: DOMRect): Sketch {
   const { diagram, marks } = contents(sketch.past);
-  const imported = diagram.blocks.filter((b) => b.revision !== undefined);
-  if (imported.some((b) => b.revision === request.id)) {
-    return { ...sketch, camera: fit(scene(diagram, marks).bounds, view) };
-  }
-  // Replace only the last agent revision. Position it beside the user's work
-  // and keep the entire swap, including any edited connections, undoable.
+  const shown = boundsOf(diagram, (b) => b.revision === request.id);
+  if (shown) return { ...sketch, camera: fit(shown, view) };
+
+  const { title } = request.diagram;
+  const earlier = (b: Block) => b.revision !== undefined && (b.drawing ?? title) === title;
   const kept = remove(
     diagram,
-    imported.map((b) => b.id),
+    diagram.blocks.filter(earlier).map((b) => b.id),
   );
-  const existing = scene(kept, marks).bounds;
-  const next = layout(request);
+  const others = scene(kept, marks).bounds;
+  const last = boundsOf(diagram, earlier);
+  const next = layoutDiagram(request.diagram, request.id);
   const box = scene(next, []).bounds!;
-  const dx = existing ? existing.x + existing.width + 72 - box.x : 0;
-  const dy = existing ? existing.y + existing.height / 2 - (box.y + box.height / 2) : 0;
+  // A revision takes its old place, unless it has outgrown it.
+  let at = last ?? { x: box.x, y: box.y };
+  if (others) {
+    const both = enclose([others, { ...box, x: at.x, y: at.y }]);
+    const apart =
+      both.width >= others.width + box.width + 24 || both.height >= others.height + box.height + 24;
+    if (!last || !apart) {
+      at = {
+        x: others.x + others.width + 72,
+        y: others.y + others.height / 2 - box.height / 2,
+      };
+    }
+  }
+  const dx = at.x - box.x;
+  const dy = at.y - box.y;
   const merged = {
     ...kept,
     blocks: [...kept.blocks, ...next.blocks.map((b) => ({ ...b, x: b.x + dx, y: b.y + dy }))],
     groups: [...kept.groups, ...next.groups],
     edges: [...kept.edges, ...next.edges],
   };
-  return { ...changeSketch(sketch, merged), camera: fit(scene(merged, marks).bounds, view) };
+  return {
+    ...changeSketch(sketch, merged),
+    camera: fit({ ...box, x: at.x, y: at.y }, view),
+  };
 }

@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { randomUUID } from "~/lib/utils";
+import { randomUUID } from "../../lib/randomUuid";
 import { folded } from "./orthogonal";
 import { compactLayouts, interlocked } from "./compactLayout";
 import type { Point } from "./stroke";
@@ -14,6 +14,8 @@ export const Diagram = Schema.Struct({
       y: Schema.Finite,
       note: Schema.Boolean,
       revision: Schema.optional(Schema.String),
+      /** The title of the agent drawing this block came with. */
+      drawing: Schema.optional(Schema.String),
       description: Schema.optional(Schema.String),
       column: Schema.optional(Schema.Int),
       flexiblePorts: Schema.optional(Schema.Boolean),

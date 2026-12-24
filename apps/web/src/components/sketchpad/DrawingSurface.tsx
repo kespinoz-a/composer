@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { useGT } from "gt-react";
 import { addStrokePoint, openStrokePath, startStroke } from "~/lib/annotationStroke";
-import { changeSketch, makeMarks, zoom, type Camera, type Palette, type Sketch } from "./sketch";
+import { changeSketch, makeMarks, zoom, type Camera, type Sketch } from "./sketch";
 import { DiagramLayer } from "./DiagramLayer";
+import type { Palette } from "./scene";
 import type { DiagramTools } from "./useDiagram";
 import { appendSample, distance, type Point, type Sample } from "./stroke";
 

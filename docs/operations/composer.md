@@ -76,9 +76,24 @@ Input
 
 Choose **Done** to work on the canvas. Double-click a block to edit its name and description. Click a socket to grow a branch, or drag to a block to add a wire. Double-click a wire or its label, or select the wire and press **F2**, to name the data it carries. **Enter** saves, **Escape** cancels, and saving a blank field clears the label. Agents can set the same text with the optional `label` on each arrow in `draw_block_diagram`. Drag a wire segment sideways to move it while keeping both ends connected. **Arrange** orders branches to reduce crossings and resets manual wire adjustments. **⌘Z** undoes either action. Select several blocks and choose **Group** to give them a shared frame.
 
+Agents draw with `draw_block_diagram` and get back a picture of the drawing, laid out and painted by the same code as the canvas, so they can check it before you see it. Their newest drawing is in Sketchpad however you open it, and appears by itself when Sketchpad is already open. A drawing under the same title replaces the last one in its place. Another title goes beside it. **Open in Sketchpad** in the chat brings a drawing into view.
+
 For a rough diagram, draw closed boxes and lines between them, then choose **Convert**. Handwriting inside a box stays attached as ink until you type a name. Unmatched strokes stay on the canvas. One undo restores the sketch.
 
 Press **Enter** on the canvas or choose **Add to chat** to attach the whole drawing to your draft, including anything outside the current view. The grid stays out of the image. Review the draft and send it when ready. Each chat keeps a separate editable sketch in this window’s session. Attach it before closing the window if you want to keep a copy.
+
+### The drawing tool
+
+`draw_block_diagram` is a local MCP server, installed once on each machine that runs agents. The picture needs a graphics library beside the script. Without it, the drawing still reaches Sketchpad and the agent is told it hasn't seen the layout. Sessions that are already running keep the version they started with.
+
+```sh
+(cd scripts && vp run sketchpad:build)
+mkdir -p "$HOME/.local/share/composer-sketchpad"
+cp .t3/sketchpad.cjs "$HOME/.local/share/composer-sketchpad/"
+(cd "$HOME/.local/share/composer-sketchpad" && npm install @napi-rs/canvas@1.0.13)
+```
+
+Register it as `composer_sketchpad` with the command `node` and the script's absolute path.
 
 ### Browser tabs for a custom Mac frontend
 

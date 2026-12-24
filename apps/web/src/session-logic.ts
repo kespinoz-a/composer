@@ -775,10 +775,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       continue;
     }
 
-    const diagram =
-      item.type === "dynamic_tool" && item.status === "completed" && row.visibility === "local"
-        ? readAgentDiagram(item)
-        : undefined;
+    const diagram = readAgentDiagram(row);
     if (diagram) {
       entries.push({
         id: item.id,

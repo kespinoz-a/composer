@@ -1,7 +1,8 @@
+import { IMAGE_ATTACHMENT_MAX_EDGE } from "@t3tools/client-runtime/image-attachment-size";
 import { labelFont, wireLabels } from "./wireLabels";
 import { route } from "./routes";
-import type { Canvas2D } from "~/lib/imageCanvas";
-import type { Mark, Palette } from "./sketch";
+import type { Canvas2D } from "../../lib/imageCanvas";
+import type { Mark } from "./sketch";
 import {
   sizedBlocks,
   enclose,
@@ -12,6 +13,18 @@ import {
   type Block,
 } from "./diagram";
 import type { Point } from "./stroke";
+
+export const palettes = {
+  dark: {
+    paper: "#101113",
+    colors: ["#f1f1f2", "#649bff", "#ff8076", "#ffca6e", "#6bdbb0", "#c198ff"],
+  },
+  light: {
+    paper: "#fafafa",
+    colors: ["#212227", "#1d65e5", "#d63730", "#bc7300", "#00865e", "#8451d4"],
+  },
+};
+export type Palette = typeof palettes.dark;
 
 export function port(b: Block, side: number): Point {
   return { x: b.x + (side * rect(b).width) / 2, y: b.y };
@@ -58,7 +71,7 @@ export function scene(d: Diagram, marks: Mark[]) {
 }
 export type Scene = ReturnType<typeof scene>;
 
-export function paint(ctx: Canvas2D["context"], s: Scene, palette: Palette) {
+function paint(ctx: Canvas2D["context"], s: Scene, palette: Palette) {
   const stroke = (mark: Mark) => {
     ctx.strokeStyle = palette.colors[mark.ink]!;
     ctx.lineWidth = mark.width;
@@ -135,4 +148,30 @@ export function paint(ctx: Canvas2D["context"], s: Scene, palette: Palette) {
     for (const line of label.lines) ctx.fillText(line.value, label.at.x, line.y, label.box.width);
   }
   s.ink.forEach(stroke);
+}
+
+/** The size of an image that shows the whole drawing, readable and small enough to send an agent. */
+export function pictureSize(box: Box) {
+  const longest = Math.max(box.width, box.height);
+  const pad = Math.max(12, longest * 0.055);
+  const scale = Math.min(
+    IMAGE_ATTACHMENT_MAX_EDGE / (longest + 2 * pad),
+    Math.max(2, 512 / (longest + 2 * pad)),
+  );
+  const edge = (length: number) =>
+    Math.min(IMAGE_ATTACHMENT_MAX_EDGE, Math.ceil((length + 2 * pad) * scale));
+  return { scale, width: edge(box.width), height: edge(box.height) };
+}
+
+/** Fills a canvas of `pictureSize` with the drawing. */
+export function paintPicture(ctx: Canvas2D["context"], s: Scene, box: Box, palette: Palette) {
+  const { scale, width, height } = pictureSize(box);
+  ctx.fillStyle = palette.paper;
+  ctx.fillRect(0, 0, width, height);
+  ctx.translate(width / 2, height / 2);
+  ctx.scale(scale, scale);
+  ctx.translate(-box.x - box.width / 2, -box.y - box.height / 2);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  paint(ctx, s, palette);
 }

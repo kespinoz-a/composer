@@ -2064,6 +2064,16 @@ export function deriveMessagesTimelineRows(
   if (foldsByAnchorEntryId.size > 0 || supersededFoldsByAnchorEntryId.size > 0) {
     for (const entry of timelineEntries) timelineEntryById.set(entry.id, entry);
   }
+  // An agent looks at its drawing and draws it again. The turn shows only the last one.
+  const sketchDraftIds = new Set<string>();
+  const sketchIds = new Map<string, string>();
+  for (const entry of timelineEntries) {
+    if (entry.kind !== "sketchpad") continue;
+    const drawing = `${entry.runId}\n${entry.diagram.title}`;
+    const draft = sketchIds.get(drawing);
+    if (draft !== undefined) sketchDraftIds.add(draft);
+    sketchIds.set(drawing, entry.id);
+  }
   const collapsedEntryIds = new Set(turnGroups?.completedWakeIds);
   const collapsedFoldMemberIds = new Set<string>();
   for (const fold of foldsByAnchorEntryId.values()) {
@@ -2437,7 +2447,7 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
-    if (collapsedEntryIds.has(timelineEntry.id)) {
+    if (collapsedEntryIds.has(timelineEntry.id) || sketchDraftIds.has(timelineEntry.id)) {
       continue;
     }
 

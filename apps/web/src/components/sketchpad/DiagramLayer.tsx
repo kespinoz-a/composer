@@ -1,8 +1,8 @@
 import { useRef } from "react";
 import { useGT } from "gt-react";
 import { Input } from "../ui/input";
-import { wire } from "./scene";
-import type { Camera, Palette } from "./sketch";
+import { wire, type Palette } from "./scene";
+import type { Camera } from "./sketch";
 import type { DiagramTools } from "./useDiagram";
 
 export function DiagramLayer({ tools, palette }: { tools: DiagramTools; palette: Palette }) {
