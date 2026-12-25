@@ -92,7 +92,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { type AnyRouter, type HistoryState, useMatches, useRouter } from "@tanstack/react-router";
 
 import {
@@ -201,20 +201,26 @@ import {
   ComposerFolders,
   composerFolderLayoutKey,
   composerFolderRowId,
+  DockedComposerFolders,
 } from "./sidebar/ComposerFolders";
 import {
   addFolder,
   createFolderDragMarks,
   findFolderDrop,
   findFolderPlace,
+  folderDock,
+  folderListBlocks,
+  folderScroller,
+  measureFolderGaps,
   moveFolder,
+  placeFolders,
   putInFolder,
   removeFolder,
   renameFolder,
   takeOutOfFolder,
   toggleFolder,
   useComposerFolders,
-  type FolderDrop,
+  type ComposerFolder,
 } from "./sidebar/composerFolders";
 import { cn } from "~/lib/utils";
 import {
@@ -408,6 +414,7 @@ function SidebarSortableContext({
   settledVisibleCount,
   routeThreadKey,
   snoozedThreadCount,
+  folderGaps,
 }: Required<
   Omit<Parameters<typeof createSidebarSortingStrategy>[0], "cardHeight" | "slimHeight">
 > & {
@@ -423,6 +430,7 @@ function SidebarSortableContext({
         settledVisibleCount,
         routeThreadKey,
         snoozedThreadCount,
+        folderGaps,
       })
     : IDLE_SORTING_STRATEGY;
   return (
@@ -435,6 +443,7 @@ function SidebarSortableContext({
 const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
 const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
 const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
+const NO_FOLDER_GAPS: ReturnType<typeof measureFolderGaps> = [];
 
 type FolderMenuId = "folder" | "folder:new" | "folder:out" | `folder:in:${string}`;
 const isFolderMenuId = (id: string | null): id is FolderMenuId => id?.startsWith("folder") === true;
@@ -1246,8 +1255,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     /** The group the dragged thread would join or stay in. */
     readonly targetGroup: string | null;
     readonly contextDrag: boolean;
-    /** Where the folder block sat below the viewport's top at pickup. */
+    /** A list row is over a folder. The rows go back to their places and the labels stay open. */
+    readonly overFolder: boolean;
+    /** Where the folders on top sat below the viewport's top at pickup. */
     readonly folderTop: number;
+    readonly folderGaps: ReturnType<typeof measureFolderGaps>;
     /** How far drop hints and a row turning into a card can reach past the list end. */
     readonly reach: number;
   } | null>(null);
@@ -1259,9 +1271,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     readonly top: number;
     readonly labelHeight: number;
     outside: boolean;
-    /** The list's scroll position to return to while the pointer is over a folder. */
-    beforeFolders: number | null;
   } | null>(null);
+  const [folderDockNode, setFolderDockNode] = useState<HTMLDivElement | null>(null);
   const [folderDragMarks] = useState(createFolderDragMarks);
   const [namingFolder, setNamingFolder] = useState<{
     readonly id: string;
@@ -1711,8 +1722,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const { folders: composerFolderList, folderByThreadKey } = composerFolders;
   const unfiledThreadKeys = orderedThreadKeys.filter((key) => !folderByThreadKey.has(key));
+  const folderBlocks = folderListBlocks(
+    projectFolders === null ? [...pinnedThreads, ...issueList.ordered] : EMPTY_THREADS,
+    outlines,
+    issueList.groupOf,
+    routeRowThreadKey,
+  );
+  const folderPlaces = placeFolders(composerFolderList, folderBlocks, projectFolders === null);
   // A closed folder hides its rows, not their place in line.
-  const queuedThreadKeys = [...folderByThreadKey.keys(), ...unfiledThreadKeys];
+  const queuedThreadKeys = folderPlaces.order([], unfiledThreadKeys);
   const queuedThreadKeysRef = useRef(queuedThreadKeys);
   const folderByThreadKeyRef = useRef(folderByThreadKey);
   const orderedThreadKeysRef = useRef(orderedThreadKeys);
@@ -1727,18 +1745,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     draftTerminalLabels,
     excludedEnvironmentIds,
   );
-  // Draft rows sit between the folders and the list, so jumps and traversal reach them there.
+  // Draft rows sit on top of the list, so jumps and traversal reach them there.
   // Search hides them, so they drop out while it is open.
   const listedDraftIds = showThreadList ? draftIds : EMPTY_DRAFT_IDS;
   const draftIdByRowKey = new Map<string, DraftId>(listedDraftIds.map((id) => [`draft:${id}`, id]));
-  const orderedRowKeys = [
-    ...[...folderByThreadKey.keys()].filter(
-      // Traversal leaves a closed folder from the open thread's place in it.
-      (key) => !folderByThreadKey.get(key)!.closed || key === routeRowThreadKey,
-    ),
-    ...draftIdByRowKey.keys(),
-    ...unfiledThreadKeys,
-  ];
+  const orderedRowKeys = folderPlaces.order([...draftIdByRowKey.keys()], unfiledThreadKeys).filter(
+    // Traversal leaves a closed folder from the open thread's place in it.
+    (key) => !folderByThreadKey.get(key)?.closed || key === routeRowThreadKey,
+  );
   // Only a visible row can show its number.
   const jumpRowKeys = orderedRowKeys.filter((key) => !folderByThreadKey.get(key)?.closed);
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
@@ -2210,7 +2224,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const attachTreeRef = (node: HTMLUListElement) => {
     const detachMotion = attachListMotionRef(node);
-    const detachTree = attachSidebarTree(node);
+    const detachTree = attachSidebarTree(node, folderDock(node));
     return () => {
       detachTree?.();
       detachMotion();
@@ -2223,6 +2237,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders !== null ||
     dragState?.contextDrag === true ||
     dragState?.activeSection === "working";
+  const dragLabelsOpen = dragState !== null && (!isContextDrag || dragState.overFolder);
   const dragTargetSection = isContextDrag ? null : (dragState?.targetSection ?? null);
   const finishThreadDrag = (started: boolean) => {
     dragSensorRef.current = null;
@@ -2233,8 +2248,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     showFolderMoveTarget(null);
     folderDragMarks.clear();
     if (started) {
-      const labelsOpen = scroll && !scroll.outside && scroll.beforeFolders === null;
-      listMotionRef.current?.release(labelsOpen ? scroll.labelHeight : 0);
+      listMotionRef.current?.release(scroll && !scroll.outside ? scroll.labelHeight : 0);
       setDragState(null);
     }
   };
@@ -2312,7 +2326,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const scroll = dragScrollRef.current;
     if (!scroll) return;
     scroll.outside = true;
-    scroll.beforeFolders = null;
     if (scroll.viewport.scrollTop !== scroll.top) scroll.viewport.scrollTop = scroll.top;
   };
   // Settled and snoozed threads come back to the list first, or the folder would not show them.
@@ -2437,11 +2450,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       point.y <= viewport.bottom
     );
   };
-  // The labels open behind the folders, where a drag cannot reach them. A row that comes up to the
-  // folders' edge brings them out.
+  // The labels open behind the folders on top, where a drag cannot reach them. A row that comes up
+  // to the folders' edge brings them out.
   const openLabelsUnderFolders = (point: { x: number; y: number }) => {
     const scroll = dragScrollRef.current;
-    const folders = threadListRef.current?.querySelector("[data-composer-folders]");
+    const folders = threadListRef.current?.querySelector("[data-composer-folders='top']");
     if (!scroll || !folders || point.y > folders.getBoundingClientRect().bottom + 2) return;
     const { viewport, top, labelHeight } = scroll;
     if (viewport.scrollTop > top && viewport.scrollTop <= top + labelHeight)
@@ -2456,36 +2469,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // A folder's row has no slot in the list to preview, so its drag never sorts.
     const contextDrag = outside || folderDrop !== null || home !== undefined;
     const scroll = dragScrollRef.current;
+    // Closing the labels would slide the folder out from under the pointer.
+    const overFolder = scroll !== null && !outside && folderDrop !== null;
     const updateDragState = () =>
       setDragState((current) =>
-        current === null || current.contextDrag === contextDrag
+        current === null ||
+        (current.contextDrag === contextDrag && current.overFolder === overFolder)
           ? current
-          : { ...current, contextDrag },
+          : { ...current, contextDrag, overFolder },
       );
-    if (scroll && folderDrop !== null && scroll.beforeFolders === null) {
-      // The labels close over a folder. Give back the scroll they took, so the folders stay put.
-      const top = scroll.viewport.scrollTop;
-      scroll.beforeFolders = scroll.outside ? scroll.top + scroll.labelHeight : top;
+    if (scroll?.outside && !outside) {
+      // The list regains the labels' room before the scroll back, or a short list clamps it.
+      flushSync(updateDragState);
       scroll.outside = false;
-      flushSync(updateDragState);
-      scroll.viewport.scrollTop = Math.min(top, scroll.top);
-    }
-    // The list regains the labels' room before the scroll back, or a short list clamps it.
-    else if (!contextDrag && (scroll?.outside || scroll?.beforeFolders != null))
-      flushSync(updateDragState);
-    else updateDragState();
+      scroll.viewport.scrollTop = scroll.top + scroll.labelHeight;
+    } else updateDragState();
     const folderMove = contextDrag ? null : resolveFolderMove(point);
     showFolderMoveTarget(folderMove?.row ?? null);
     folderDragMarks.show(folderDrop);
     if (!contextDrag) {
       folderDragMarks.settle();
-      if (scroll?.outside) {
-        scroll.outside = false;
-        scroll.viewport.scrollTop = scroll.top + scroll.labelHeight;
-      } else if (scroll && scroll.beforeFolders !== null) {
-        scroll.viewport.scrollTop = scroll.beforeFolders;
-        scroll.beforeFolders = null;
-      }
       if (folderMove === null) {
         endThreadContextDrag();
         openLabelsUnderFolders(point);
@@ -2516,7 +2519,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       threads.map((ref) => `[data-thread-item="${CSS.escape(scopedThreadKey(ref))}"]`),
     );
     folderDragMarks.scroll(
-      outside ? null : threadListRef.current?.closest('[data-slot="scroll-area-viewport"]'),
+      outside || !threadListRef.current ? null : folderScroller(threadListRef.current, point.y),
       point.y,
       () => folderDragMarks.show(folderDropAt(point)),
     );
@@ -2547,13 +2550,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     dropThreadContext(point, contextDragThreads());
     return true;
   };
+  // Agents can come and go while a folder is dragged.
+  const folderPlaceAt = useStableCallback((list: HTMLElement, y: number) =>
+    findFolderPlace(list, folderBlocks, y),
+  );
   const dragFolder = useStableCallback((id: string, name: string, event: PointerEvent) => {
-    let place: FolderDrop | null = null;
+    let place: ReturnType<typeof findFolderPlace> = null;
     const aim = (point: { x: number; y: number }) => {
-      place =
-        threadListRef.current && !pointerOutsideThreadList(point)
-          ? findFolderPlace(threadListRef.current, point.y)
-          : null;
+      const list = threadListRef.current;
+      place = list && !pointerOutsideThreadList(point) ? folderPlaceAt(list, point.y) : null;
       folderDragMarks.show(place);
     };
     dragSensorRef.current = new SidebarPointerSensor({
@@ -2576,13 +2581,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         aim(point);
         moveThreadContextDragGhost(point, { title: name, count: 1, thread: null });
         folderDragMarks.scroll(
-          threadListRef.current?.closest('[data-slot="scroll-area-viewport"]'),
+          threadListRef.current && folderScroller(threadListRef.current, point.y),
           point.y,
           () => aim(point),
         );
       },
       onEnd: () => {
-        if (place) moveFolder(id, place.before);
+        if (place) moveFolder(id, place);
       },
       onCancel: () => {},
       onAbort: () => {},
@@ -2614,6 +2619,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     (threadRef: ScopedThreadRef, action: SidebarSweepAction, event: PointerEvent) => {
       const originKey = scopedThreadKey(threadRef);
       const originSection = sectionByThreadKeyRef.current.get(originKey);
+      const list = threadListRef.current;
+      const dock = list && folderDock(list);
+      const rows = event.target instanceof Node && dock?.contains(event.target) ? dock : list;
       const canApply = (key: string) => {
         const thread = threadByKeyRef.current.get(key);
         return (
@@ -2652,8 +2660,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         },
         onPending: () => {},
         onStart: () => sweepTo(originKey),
-        onMove: ({ y }) =>
-          sweepTo(threadListRef.current && sidebarThreadKeyAtY(threadListRef.current, y)),
+        onMove: ({ y }) => sweepTo(rows && sidebarThreadKeyAtY(rows, y)),
         onEnd: () => {
           const keys = sweptKeys.filter(canApply);
           if (action === "settle") {
@@ -2762,7 +2769,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             top: viewport.scrollTop,
             labelHeight: labelHeight * (activeSection === "pinned" ? 1 : 2),
             outside: false,
-            beforeFolders: null,
           }
         : null;
     // The lifted row stops under the label of the first section it can drop in.
@@ -2828,8 +2834,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       targetSection: activeSection,
       targetGroup: outlines.get(activeKey)?.group.id ?? null,
       contextDrag: inFolder,
+      overFolder: false,
+      folderGaps: list
+        ? measureFolderGaps(
+            list,
+            new Set(
+              sidebarListItems.flatMap((item) =>
+                item.kind === "marker" || (item.kind === "thread" && item.hidden) ? [] : [item.key],
+              ),
+            ),
+          )
+        : NO_FOLDER_GAPS,
       folderTop:
-        (list?.querySelector("[data-composer-folders]")?.getBoundingClientRect().top ?? 0) -
+        (list?.querySelector("[data-composer-folders='top']")?.getBoundingClientRect().top ?? 0) -
         (viewport?.getBoundingClientRect().top ?? 0),
       // Two labels, the hints, and a slim row turning into a card, less the space above the shelves
       // and the room the list gains for the labels.
@@ -4188,8 +4205,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         className={cn(
           "min-h-full",
           // dnd-kit scrolls by the labels that open above the lifted row; a short list must have that room.
-          dragState !== null &&
-            !isContextDrag &&
+          dragLabelsOpen &&
             !groupOutlines.has(dragState.activeKey) &&
             (dragState.activeSection === "pinned"
               ? "min-h-[calc(100%+1.5rem)]"
@@ -4469,6 +4485,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 settledVisibleCount={settledVisibleCount}
                 routeThreadKey={routeRowThreadKey}
                 snoozedThreadCount={snoozedThreads.length}
+                folderGaps={dragState?.folderGaps ?? NO_FOLDER_GAPS}
               >
                 <ul
                   ref={attachTreeRef}
@@ -4482,8 +4499,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     // Projected rows (two boundary labels, two hints) extend the scroll range; a range that
                     // shrinks as the target changes clamps scrollTop and flips the target under a still pointer.
                     // A group drag projects none.
-                    dragState !== null &&
-                      !isContextDrag &&
+                    dragLabelsOpen &&
                       !groupOutlines.has(dragState.activeKey) &&
                       "after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-(--sidebar-drag-reach) after:h-px after:content-['']",
                   )}
@@ -4631,33 +4647,46 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         />
                       );
                     };
-                    const from =
-                      isContextDrag || draggedOutline ? null : (dragState?.activeSection ?? null);
-                    const items: ReactNode[] = [
-                      composerFolderList.length > 0 ? (
+                    const from = dragLabelsOpen && !draggedOutline ? dragState.activeSection : null;
+                    const folderProps = {
+                      rowsOf: (folder: ComposerFolder) =>
+                        folder.members.map((thread) =>
+                          renderThreadRow(
+                            thread,
+                            sectionByThreadKey.get(threadShellKey(thread)) ?? "active",
+                            undefined,
+                            composerFolderRowId(folder.id),
+                          ),
+                        ),
+                      namingId: namingFolder?.id ?? null,
+                      routeThreadKey: routeRowThreadKey,
+                      revealRow: revealActiveRow,
+                      onToggle: toggleFolder,
+                      onNamed: finishNamingFolder,
+                      onRename: startRenamingFolder,
+                      onOpenThread: navigateToThread,
+                      onDragStart: dragFolder,
+                      onContextMenu: handleFolderContextMenu,
+                    };
+                    const foldersAbove = (next: string | null) => {
+                      const folders = folderPlaces.inList.get(next);
+                      return folders ? (
                         <ComposerFolders
-                          key="composer-folders"
-                          folders={composerFolderList}
-                          rowsOf={(folder) =>
-                            folder.members.map((thread) =>
-                              renderThreadRow(
-                                thread,
-                                sectionByThreadKey.get(threadShellKey(thread)) ?? "active",
-                                undefined,
-                                composerFolderRowId(folder.id),
-                              ),
-                            )
-                          }
-                          namingId={namingFolder?.id ?? null}
-                          heldTop={dragState === null || isContextDrag ? null : dragState.folderTop}
-                          routeThreadKey={routeRowThreadKey}
-                          revealRow={revealActiveRow}
-                          onToggle={toggleFolder}
-                          onNamed={finishNamingFolder}
-                          onRename={startRenamingFolder}
-                          onOpenThread={navigateToThread}
-                          onDragStart={dragFolder}
-                          onContextMenu={handleFolderContextMenu}
+                          key={`composer-folders:${folders[0]!.id}`}
+                          place="list"
+                          folders={folders}
+                          {...folderProps}
+                        />
+                      ) : null;
+                    };
+                    const items: ReactNode[] = [
+                      folderPlaces.top.length > 0 ? (
+                        <ComposerFolders
+                          key="composer-folders:top"
+                          place="top"
+                          folders={folderPlaces.top}
+                          heldTop={dragLabelsOpen ? dragState.folderTop : null}
+                          {...folderProps}
                         />
                       ) : null,
                       <SidebarDraftBlock
@@ -4676,10 +4705,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onFileDropDraft={handleFileDrop}
                       />,
                     ];
-                    for (const item of sidebarListItems) {
+                    const listEnd = sidebarListItems.findIndex(
+                      (item) =>
+                        item.kind === "marker" &&
+                        item.marker.endsWith("-header") &&
+                        item.marker !== "pinned-header",
+                    );
+                    for (const [index, item] of sidebarListItems.entries()) {
+                      if (index === listEnd) items.push(foldersAbove(null));
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
+                        if (index < listEnd)
+                          items.push(foldersAbove(threadShellKey(outline.members[0]!)));
                         const pinTargets = groupPinTargets(outline);
                         items.push(
                           <SidebarThreadGroup
@@ -4766,6 +4804,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         if (projectFolders !== null && item.section === "active") continue;
                         const thread = threadByKey.get(item.key)!;
                         const issueGroup = issueList.groupOf.get(thread);
+                        if (index < listEnd && !outlines.has(item.key))
+                          items.push(foldersAbove(item.key));
                         if (issueGroup?.members[0] === thread) {
                           items.push(
                             <ComposerIssueHeading
@@ -4950,6 +4990,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           break;
                       }
                     }
+                    if (listEnd < 0) items.push(foldersAbove(null));
+                    if (folderDockNode && folderPlaces.bottom.length > 0) {
+                      items.push(
+                        createPortal(
+                          <DockedComposerFolders folders={folderPlaces.bottom} {...folderProps} />,
+                          folderDockNode,
+                          "composer-folders:bottom",
+                        ),
+                      );
+                    }
                     return items;
                   })()}
                   {settledShelfExpanded && hiddenSettledCount > 0 ? (
@@ -4994,6 +5044,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      <div
+        ref={setFolderDockNode}
+        data-composer-folder-dock
+        className="relative flex max-h-1/2 shrink-0 flex-col"
+      />
       <SidebarChromeFooter isElectron={isElectron} />
     </SidebarFolderDrop>
   );

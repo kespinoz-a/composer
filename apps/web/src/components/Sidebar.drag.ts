@@ -185,11 +185,13 @@ export function createSidebarSortingStrategy(input: {
   settledVisibleCount?: number;
   routeThreadKey?: string | null;
   snoozedThreadCount?: number;
+  /** The room Composer folders take in the list. They stay where they are as rows slide past. */
+  folderGaps?: ReadonlyArray<{ readonly rows: number; readonly height: number }>;
   cardHeight?: number;
   slimHeight?: number;
 }): SortingStrategy {
   if (input.enabled === false) return () => stationary;
-  const { items } = input;
+  const { items, folderGaps = [] } = input;
   const indices = new Map(items.map((item, index) => [sidebarListItemId(item), index]));
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
   let transforms: ReturnType<SortingStrategy>[] = [];
@@ -346,12 +348,25 @@ export function createSidebarSortingStrategy(input: {
       shelfRect && beforeShelf && lastRect && shelfRect.top > beforeShelf.bottom + 1
         ? Math.max(
             0,
-            lastRect.bottom - rects[0].top - heights.reduce((sum, height) => sum + height + 1, -1),
+            lastRect.bottom -
+              rects[0].top -
+              heights.reduce((sum, height) => sum + height + 1, -1) -
+              folderGaps.reduce((sum, gap) => sum + gap.height, 0),
           )
         : 0;
     const result = items.map(() => hidden);
     let top = rects[0].top;
+    let rowsAbove = 0;
+    let nextGap = 0;
     for (const [projectedIndex, item] of projected.entries()) {
+      while (
+        nextGap < folderGaps.length &&
+        (isShelfHeader(item) || (item.kind !== "marker" && folderGaps[nextGap]!.rows <= rowsAbove))
+      ) {
+        top += folderGaps[nextGap]!.height;
+        nextGap += 1;
+      }
+      if (item.kind !== "marker") rowsAbove += 1;
       if (isShelfHeader(item)) {
         top += shelfSpace;
         shelfSpace = 0;

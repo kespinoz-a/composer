@@ -1,15 +1,24 @@
 const ROW = "[data-sidebar-row]";
 
-/** Ref callback for a sidebar list; installs its keyboard navigation and returns its cleanup. */
-export function attachSidebarTree(element: HTMLElement | null) {
-  return element ? installSidebarTree(element) : undefined;
+/**
+ * Ref callback for a sidebar list; installs its keyboard navigation and returns its cleanup.
+ * `below` holds rows drawn outside the list that follow its last one.
+ */
+export function attachSidebarTree(element: HTMLElement | null, below: HTMLElement | null = null) {
+  return element ? installSidebarTree(element, below) : undefined;
 }
 
 /**
  * Arrow keys move focus between rows without opening them, as in VS Code's list commands.
  * Rows stay ordinary buttons in the Tab order so screen readers can browse the list.
  */
-export function installSidebarTree(root: HTMLElement) {
+export function installSidebarTree(list: HTMLElement, below: HTMLElement | null = null) {
+  const roots = below ? [list, below] : [list];
+  const root = {
+    contains: (node: Node | null) => roots.some((element) => element.contains(node)),
+    querySelectorAll: (selector: string) =>
+      roots.flatMap((element) => Array.from(element.querySelectorAll<HTMLElement>(selector))),
+  };
   let focusedId: string | undefined;
   let focusedParent: string | undefined;
   let focusedIndex = -1;
@@ -22,15 +31,14 @@ export function installSidebarTree(root: HTMLElement) {
     // for its return while still excluding exiting row clones.
     return (!hidden || !root.contains(hidden)) && !row.matches(":disabled");
   };
-  const visibleRows = () =>
-    Array.from(root.querySelectorAll<HTMLElement>(ROW)).filter(isVisibleRow);
+  const visibleRows = () => root.querySelectorAll(ROW).filter(isVisibleRow);
 
   const ownerRow = (element: HTMLElement) => {
     const row = element.closest<HTMLElement>(ROW);
     if (row) return row;
     const linked = element.dataset.sidebarActionFor;
     return linked
-      ? root.querySelector<HTMLElement>(`[data-sidebar-row="${CSS.escape(linked)}"]`)
+      ? (root.querySelectorAll(`[data-sidebar-row="${CSS.escape(linked)}"]`)[0] ?? null)
       : null;
   };
 
@@ -167,21 +175,25 @@ export function installSidebarTree(root: HTMLElement) {
     );
   };
   const observer = new MutationObserver(restoreFocus);
-  observer.observe(root, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["hidden", "inert", "aria-hidden"],
-  });
   document.addEventListener("focusin", onFocus);
   document.addEventListener("pointerdown", onPointerDown, true);
-  root.addEventListener("keydown", onKeyDown, true);
-  root.addEventListener("keyup", onKeyUp, true);
+  for (const element of roots) {
+    observer.observe(element, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden", "inert", "aria-hidden"],
+    });
+    element.addEventListener("keydown", onKeyDown, true);
+    element.addEventListener("keyup", onKeyUp, true);
+  }
   return () => {
     observer.disconnect();
     document.removeEventListener("focusin", onFocus);
     document.removeEventListener("pointerdown", onPointerDown, true);
-    root.removeEventListener("keydown", onKeyDown, true);
-    root.removeEventListener("keyup", onKeyUp, true);
+    for (const element of roots) {
+      element.removeEventListener("keydown", onKeyDown, true);
+      element.removeEventListener("keyup", onKeyUp, true);
+    }
   };
 }

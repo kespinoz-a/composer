@@ -3,7 +3,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { threadAttentionKind } from "@t3tools/client-runtime/state/thread-status";
 import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, type ReactNode, useLayoutEffect, useRef } from "react";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -15,7 +15,9 @@ import {
   sidebarRowStatus,
 } from "../Sidebar.logic";
 import { ThreadCharacter } from "../ThreadCharacter";
+import { ScrollArea } from "../ui/scroll-area";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SidebarGroup } from "../ui/sidebar";
 import type { ComposerFolder } from "./composerFolders";
 import { FailureDot, FOLDER_DOT_LABEL, UnreadTurnMark } from "./SidebarStatusDot";
 import { useActiveRowTint } from "./SidebarThreadRow";
@@ -123,7 +125,7 @@ function Folder({
   revealRow: (row: HTMLElement | null, threadKey: string) => (() => void) | undefined;
 }) {
   const m = useMessages();
-  const { id, name, closed, members } = folder;
+  const { id, name, closed, members, above } = folder;
   const visits = useUiStateStore((state) => state.threadLastVisitedAtById);
   const faces = members.map((thread) => faceOf(thread, visits));
   // A closed folder stands in for the open thread's row.
@@ -138,7 +140,11 @@ function Folder({
   const headingRef = (row: HTMLElement | null) =>
     openFace ? revealRow(row, openFace.key) : undefined;
   return (
-    <li data-composer-folder={id} className="relative list-none rounded-lg bg-foreground/5">
+    <li
+      data-composer-folder={id}
+      data-above={above}
+      className="relative list-none rounded-lg bg-foreground/5"
+    >
       <div
         ref={headingRef}
         style={tint}
@@ -284,18 +290,22 @@ export const composerFolderLayoutKey = (folders: readonly ComposerFolder[]) =>
       [
         folder.id,
         folder.closed,
+        folder.above,
         ...folder.members.map((thread) => `${thread.environmentId}:${thread.id}`),
       ].join(),
     )
     .join("\n");
 
+/** Folders that stand together: on top of the list, between its agents, or below it all. */
 export function ComposerFolders({
+  place,
   folders,
   rowsOf,
   namingId,
-  heldTop,
+  heldTop = null,
   ...folderProps
 }: FolderHandlers & {
+  place: "top" | "list" | "bottom";
   folders: readonly ComposerFolder[];
   rowsOf: (folder: ComposerFolder) => readonly ReactNode[];
   namingId: string | null;
@@ -304,7 +314,7 @@ export function ComposerFolders({
    * section labels then and scrolls to make up for them, which would slide the folders out from
    * under the pointer.
    */
-  heldTop: number | null;
+  heldTop?: number | null;
   routeThreadKey: string | null;
   revealRow: (row: HTMLElement | null, threadKey: string) => (() => void) | undefined;
 }) {
@@ -312,11 +322,16 @@ export function ComposerFolders({
   return (
     <li
       ref={blockRef}
-      data-composer-folders
-      className={cn("relative list-none", heldTop !== null && "sticky z-10 bg-sidebar")}
+      data-composer-folders={place}
+      className={cn(
+        "relative list-none",
+        place === "top" && "pb-1.5",
+        place === "list" && "py-1",
+        heldTop !== null && "sticky z-10 bg-sidebar",
+      )}
       style={heldTop === null ? undefined : { top: heldTop }}
     >
-      <ul role="presentation" className="flex flex-col gap-1.5 pb-1.5">
+      <ul role="presentation" className="flex flex-col gap-1.5">
         {folders.map((folder) => (
           <Folder
             key={folder.id}
@@ -328,5 +343,26 @@ export function ComposerFolders({
         ))}
       </ul>
     </li>
+  );
+}
+
+/** The folders below the list. They have a spot of their own, so nothing in the list moves them. */
+export function DockedComposerFolders(
+  props: Omit<ComponentProps<typeof ComposerFolders>, "place" | "heldTop">,
+) {
+  return (
+    <ScrollArea
+      hideScrollbars
+      scrollFade
+      scrollFadePadding={false}
+      viewportTabIndex={-1}
+      className="-mt-1.5 flex h-auto shrink flex-col"
+    >
+      <SidebarGroup>
+        <ul role="presentation">
+          <ComposerFolders {...props} place="bottom" />
+        </ul>
+      </SidebarGroup>
+    </ScrollArea>
   );
 }
