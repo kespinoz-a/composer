@@ -181,7 +181,7 @@ export default function SketchpadPanel({
       ? [...drawing.blocks, ...drawing.groups, ...drawing.edges].find((o) => o.id === selection[0])
       : undefined;
   const mac = isMacPlatform(view.navigator.platform);
-  const hint = gt`Drag to pan. Shift-drag or ⌘-drag to select. Scroll to zoom. Enter adds to chat.`;
+  const hint = gt`Drag with two fingers to pan. Pinch to zoom. Shift-drag or ⌘-drag to select. Enter adds to chat.`;
   const save = useEffectEvent(() => saveSketch(key, sketch));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- save session drawings on tab changes and reloads.
   useLayoutEffect(() => {

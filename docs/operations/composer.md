@@ -61,7 +61,7 @@ Click the pencil beside the paperclip or press **⌘J** on Mac to open or close 
 
 Choose **Open in browser** beside **Add to chat** for a full tab in your default browser. The drawing and undo history follow you. Keep Composer running. You can switch chats while you draw. To attach the drawing, switch back to its original chat. Close the tab, choose **Return to drawer** or press **⌘J** in the original chat to bring the drawing back.
 
-Drag empty space to pan. Hold **Shift** or **⌘** and drag to select blocks. Choose **Pen** to draw with one of six colors and three pen widths. Hold Space and drag to pan while drawing. Scroll or pinch to zoom. Click the zoom percentage to bring the drawing back into view.
+On a trackpad, drag with two fingers to pan and pinch to zoom, with any tool. With a mouse, scroll or drag empty space to pan, and hold **⌘** while scrolling to zoom. Hold **Shift** or **⌘** and drag to select blocks. Choose **Pen** to draw with one of six colors and three pen widths. Hold Space and drag to pan while drawing. Click the zoom percentage to bring the drawing back into view.
 
 With the sketchpad focused, **⌘Z** steps back to a pause, corner or bend. Long sweeps unwind in sections. **⇧⌘Z** restores a section. Use Ctrl in place of ⌘ on Windows or Linux. Clearing the drawing is also undoable.
 

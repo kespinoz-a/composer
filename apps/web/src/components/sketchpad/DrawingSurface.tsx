@@ -88,9 +88,11 @@ export function DrawingSurface({
         dy = event.deltaY * amount;
       update((s) => ({
         ...s,
-        camera: event.shiftKey
-          ? { ...s.camera, x: s.camera.x - (dx || dy), y: s.camera.y - (dx ? dy : 0) }
-          : zoom(s.camera, Math.exp(-dy * (event.ctrlKey ? 0.01 : 0.002)), at),
+        // Browsers report a trackpad pinch as a wheel turned with Ctrl held.
+        camera:
+          event.ctrlKey || event.metaKey
+            ? zoom(s.camera, Math.exp(-dy * (event.ctrlKey ? 0.01 : 0.002)), at)
+            : { ...s.camera, x: s.camera.x - dx, y: s.camera.y - dy },
       }));
     }
     svg.addEventListener("wheel", wheel, { passive: false });
@@ -222,7 +224,7 @@ export function DrawingSurface({
       ref={surface}
       role="application"
       aria-label={gt`Sketchpad`}
-      aria-description={gt`Drag to pan. Shift-drag or ⌘-drag to select. Scroll to zoom. Enter adds to chat.`}
+      aria-description={gt`Drag with two fingers to pan. Pinch to zoom. Shift-drag or ⌘-drag to select. Enter adds to chat.`}
       tabIndex={0}
       className="block min-h-0 w-full flex-1 touch-none select-none outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       style={{
