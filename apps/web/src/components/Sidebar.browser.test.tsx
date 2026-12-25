@@ -932,7 +932,8 @@ async function useDesktopViewport() {
 /** Elements that poke out of the card, which would paint over the card next to it. */
 function overflowingParts(card: HTMLElement) {
   const box = card.getBoundingClientRect();
-  return [...card.querySelectorAll<HTMLElement>("*")].flatMap((node) => {
+  // A moving character is a strip of frames behind a window one frame wide.
+  return [...card.querySelectorAll<HTMLElement>("*:not(.character-strip)")].flatMap((node) => {
     const rect = node.getBoundingClientRect();
     const past = Math.max(
       rect.right - box.right,
