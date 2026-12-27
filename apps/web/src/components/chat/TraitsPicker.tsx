@@ -283,14 +283,13 @@ export function getReasoningTraitStep(
           input.reportedModelSelection,
         );
   // Walk the full catalog order so a typed Ultrathink keeps its place, then land on a pickable level.
+  // Stop at either end: a press too many at the top must not send the lowest effort.
   const ordered = input.direction > 0 ? descriptor.options : descriptor.options.toReversed();
   const position =
     [current, getDescriptorStringValue(descriptor)]
       .map((value) => ordered.findIndex((option) => option.id === value))
       .find((index) => index >= 0) ?? -1;
-  const next = [...ordered.slice(position + 1), ...ordered.slice(0, Math.max(position, 0))].find(
-    (option) => choices.includes(option),
-  );
+  const next = ordered.slice(position + 1).find((option) => choices.includes(option));
   const change = next && getTraitSelectChange(selected, descriptor, input.prompt, next.id);
   return change?.modelOptions ? { prompt: change.prompt, modelOptions: change.modelOptions } : null;
 }

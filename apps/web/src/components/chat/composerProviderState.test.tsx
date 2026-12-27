@@ -163,7 +163,7 @@ describe("getComposerReasoningStep", () => {
     });
   }
 
-  it("walks the catalog order, wrapping at both ends and keeping the other traits", () => {
+  it("walks the catalog order, stopping at both ends and keeping the other traits", () => {
     const models = modelWith([
       selectDescriptor("contextWindow", [
         { id: "200k", label: "200k", isDefault: true },
@@ -172,10 +172,10 @@ describe("getComposerReasoningStep", () => {
       selectDescriptor("reasoningEffort", LEVELS),
     ]);
     for (const [from, direction, to] of [
-      ["low", -1, "persistent"],
+      ["low", -1, null],
       ["low", 1, "medium"],
       ["high", 1, "persistent"],
-      ["persistent", 1, "low"],
+      ["persistent", 1, null],
       ["high", -1, "medium"],
     ] as const) {
       expect(
@@ -185,11 +185,13 @@ describe("getComposerReasoningStep", () => {
           direction,
         }),
         `${from} by ${direction}`,
-      ).toStrictEqual({
-        prompt: "Fix the bug",
-        cursor: 0,
-        modelOptions: selections(["contextWindow", "1m"], ["reasoningEffort", to]),
-      });
+      ).toStrictEqual(
+        to && {
+          prompt: "Fix the bug",
+          cursor: 0,
+          modelOptions: selections(["contextWindow", "1m"], ["reasoningEffort", to]),
+        },
+      );
     }
   });
 });
