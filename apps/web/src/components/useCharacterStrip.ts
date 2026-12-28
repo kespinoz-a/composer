@@ -61,7 +61,9 @@ async function produce(set: CharacterSet, tile: number) {
   const image = await loadSheet(original ? legacySheet : characterSheets[set]);
   const columns = original ? 4 : characterColumns;
   const rows = original ? 4 : characterRows;
-  const { motion, temperament } = (original ? legacyCharacters : characters)[tile]!;
+  const cast = original
+    ? { original, shape: legacyCharacters[tile]!.shape }
+    : { original, shape: characters[tile]!.shape };
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const context = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -78,8 +80,8 @@ async function produce(set: CharacterSet, tile: number) {
       id,
       pixels,
       eyes: readEyes(original ? legacyEyes : characterEyes, tile),
-      motion,
-      temperament,
+      ...cast,
+      temperament: (original ? legacyCharacters : characters)[tile]!.temperament,
       square: set === "paper",
     };
     worker!.postMessage(request, []);
