@@ -1,7 +1,7 @@
-// The kit that working characters move with. A gait is one endless way of
-// getting around: a carriage moves the whole body, limbs and a spine bend it,
-// and loose parts travel on their own. Units are sheet pixels from the center
-// of a 64px tile, with y pointing down and positive angles turning clockwise.
+// A gait is one endless way of getting around. Everyone goes right, so whatever
+// is on the ground slides left under the body and swings ahead in the air.
+// Units are sheet pixels from the center of a 64px tile, with y pointing down
+// and positive angles turning clockwise.
 
 const tau = Math.PI * 2;
 const { sin, cos, abs, exp, floor, max, min, hypot } = Math;
@@ -77,8 +77,6 @@ export interface Gait {
   readonly apart?: boolean;
   /** Eyes ride the surface, stay upright on it, or hold still while it turns underneath. */
   readonly eyes?: "ride" | "level" | "held";
-  /** The way it is going: 1 right, -1 left. */
-  readonly way?: 1 | -1;
 }
 
 const fraction = (u: number) => u - floor(u);
@@ -88,6 +86,8 @@ const stroke = (u: number) => {
   const v = fraction(u);
   return v < 0.4 ? cos((v / 0.4) * Math.PI) : -cos(((v - 0.4) / 0.6) * Math.PI);
 };
+/** Darts ahead and falls back slowly. */
+export const dart = (u: number) => sin(tau * u) + 0.3 * sin(tau * 2 * u);
 /** Slides back under the body at a steady speed, then swings ahead. */
 function footfall(u: number, stride: number, lift: number, planted = 0.56): Point {
   const v = fraction(u);
@@ -102,7 +102,7 @@ type Bone = readonly [hipX: number, hipY: number, tipX: number, tipY: number];
 const ends = ([a, b, c, d]: Bone) => ({ hip: [a, b] as const, tip: [c, d] as const });
 const outward = ([a, , c]: Bone) => (c >= a ? 1 : -1);
 
-/** Walks. A negative stride travels left. */
+/** Walks. */
 export const leg = (bone: Bone, phase = 0, stride = 11, lift = 9): Limb => ({
   ...ends(bone),
   planted: true,
@@ -131,18 +131,6 @@ export const flop = (bone: Bone, swing: number, push = 0.34): Limb => ({
     return { turn: outward(bone) * swing * press };
   },
 });
-/** Slides along its own length, like a piston. */
-export const piston = (bone: Bone, reach: number, phase = 0, beats = 1): Limb => {
-  const [a, b, c, d] = bone;
-  const long = hypot(c - a, d - b);
-  return {
-    ...ends(bone),
-    move: (u) => {
-      const push = (reach * sin(tau * (u * beats + phase))) / long;
-      return { dx: (c - a) * push, dy: (d - b) * push };
-    },
-  };
-};
 
 /** Keeps a stretch of the body out of its neighbors' way. */
 export const brace = (bone: Bone): Limb => ({ ...ends(bone), move: () => ({}) });
@@ -165,7 +153,7 @@ export const creep = (
   upright: true,
   move: (s, u) => {
     const phase = tau * (u - lag * s);
-    return [(stride / 2) * cos(phase), -lift * max(0, sin(phase))];
+    return [(-stride / 2) * cos(phase), -lift * max(0, sin(phase))];
   },
 });
 
@@ -179,7 +167,7 @@ export const shuffle =
     const side = (2 * x - body.left - body.right) / (body.right - body.left);
     const phase = tau * u + (side > 0 ? Math.PI : 0);
     const foot = max(0, 1 - rise * 1.7) ** 1.3 * min(1, abs(side) * 2);
-    return [foot * stride * cos(phase), -foot * lift * max(0, sin(phase))];
+    return [-foot * stride * cos(phase), -foot * lift * max(0, sin(phase))];
   };
 /** Draws the rim in and lets it out, with a twist on the way. */
 export const breathe =
@@ -226,11 +214,11 @@ const onWheel = (stage: Stage, height: number) => stage.ground - stage.center[1]
  * slowly, falls off it fast and thuds. More lope means closer to stalling.
  */
 export const roll =
-  (way: 1 | -1 = 1, lope = 1, thud = 1, slip = 0.55): Carriage =>
+  (lope = 1, thud = 1, slip = 0.55): Carriage =>
   (stage) => {
     const { height, travel } = wheel(stage);
     const steps = 720;
-    const heights = Array.from({ length: steps }, (_, i) => height((way * i * tau) / steps));
+    const heights = Array.from({ length: steps }, (_, i) => height((i * tau) / steps));
     const tall = max(...heights);
     const mean = heights.reduce((sum, h) => sum + h, 0) / steps;
     const times = [0];
@@ -262,10 +250,10 @@ export const roll =
         else high = middle;
       }
       const part = (time - times[low]!) / (times[low + 1]! - times[low]!);
-      const angle = (way * (low + part) * tau) / steps;
+      const angle = ((low + part) * tau) / steps;
       return {
         angle,
-        x: slip * (travel(angle) - way * fraction(u) * whole),
+        x: slip * (travel(angle) - fraction(u) * whole),
         y: onWheel(stage, height(angle)),
         squash: max(-0.8, min(0.8, squashes[low]! + (squashes[low + 1]! - squashes[low]!) * part)),
         pivot: stage.center,
@@ -274,21 +262,22 @@ export const roll =
     };
   };
 
-/** Tips from corner to corner, the way you walk a wardrobe across a room. */
+/** Springs from corner to corner, the way you walk a wardrobe across a room. */
 export const waddle =
-  (swing: number, { way = 1, step = 2, lean = 0, bounce = 0.25 } = {}): Carriage =>
+  (swing: number, { step = 2, lean = 0, bounce = 0.25, lift = 3 } = {}): Carriage =>
   (stage) => {
     const { height, travel } = wheel(stage);
     return (u) => {
       const wave = sin(tau * u);
       const angle = lean + swing * (wave + 0.12 * sin(tau * 3 * u));
+      const air = lift * max(0, cos(tau * 2 * u));
       return {
         angle,
-        x: 0.8 * (travel(angle) - travel(lean)) - way * step * sin(tau * 2 * u),
-        y: onWheel(stage, height(angle)),
-        squash: bounce * cos(tau * 2 * u),
+        x: 0.8 * (travel(angle) - travel(lean)) + step * sin(tau * 2 * u),
+        y: onWheel(stage, height(angle)) - air,
+        squash: -bounce * cos(tau * 2 * u),
         pivot: stage.center,
-        foot: stage.ground,
+        foot: stage.ground - air,
       };
     };
   };
@@ -301,7 +290,6 @@ export const hop =
   (
     height: number,
     {
-      way = 1,
       push = 0.34,
       crouch = 1,
       ahead = 6,
@@ -318,13 +306,13 @@ export const hop =
       const strength = skip[((index % skip.length) + skip.length) % skip.length]!;
       const down = v < push;
       const w = down ? v / push : (v - push) / (1 - push);
-      const base = way * tau * spin * (index + (down ? 0 : ease(w)));
-      const angle = base + way * lean * (down ? -cos(Math.PI * w) : cos(Math.PI * w));
+      const base = tau * spin * (index + (down ? 0 : ease(w)));
+      const angle = base + lean * (down ? -cos(Math.PI * w) : cos(Math.PI * w));
       const air = down ? 0 : 4 * height * strength * w * (1 - w);
       const y = onWheel(stage, round.height(base)) - air;
       return {
         angle,
-        x: way * ahead * (down ? 0.5 - w : ease(w) - 0.5),
+        x: ahead * (down ? 0.5 - w : ease(w) - 0.5),
         y,
         squash: down
           ? crouch * (0.35 + 0.65 * strength) * sin(Math.PI * w)
@@ -353,12 +341,11 @@ export const stroll =
 /** Weightless. Rises on each beat and wanders over the whole loop. */
 export const fly =
   ({
-    way = 1,
     lift = 3,
     height = 3,
     drift = 4,
     bank = 0.12,
-    surge = 0,
+    surge = 2,
     pump = 0.12,
     pitch = 0,
     turns = 0,
@@ -367,9 +354,9 @@ export const fly =
   (u, t) => {
     const beat = tau * u;
     return {
-      x: drift * sin(tau * t) + way * surge * (sin(beat) - 0.3 * sin(beat * 2)),
+      x: drift * sin(tau * t) + surge * dart(u - 0.32),
       y: -height + lift * cos(beat - 0.2) + drift * 0.45 * sin(tau * 2 * t + 1),
-      angle: way * (tau * turns * u) + bank * sin(tau * t + 0.9) + way * pitch * sin(beat + 0.6),
+      angle: tau * turns * u + bank * sin(tau * t + 0.9) + pitch * sin(beat + 0.6),
       squash: pump * sin(beat),
       pivot: stage.center,
       foot: stage.center[1],
@@ -388,13 +375,13 @@ export const middle = (box: Box): Point => [(box.left + box.right) / 2, (box.top
 
 /** Drops to the ground and bounces back up to where it was painted. */
 export const dribble =
-  (phase = 0, { beats = 1, way = 1, x = 0, over = 0 } = {}): Part =>
+  (phase = 0, { beats = 1, x = 0, over = 0 } = {}): Part =>
   (box, stage) => {
     const drop = stage.ground - box.bottom;
     return (u) => {
       const v = fraction(u * beats + phase);
       const up = 4 * v * (1 - v);
-      return { x: x * cos(tau * v), y: drop - (drop + over) * up, angle: way * tau * v };
+      return { x: x * cos(tau * v), y: drop - (drop + over) * up, angle: tau * v };
     };
   };
 /** Goes up, turns over and comes back to the hand that threw it. */
@@ -438,7 +425,7 @@ export const pace =
   () =>
   (u) => {
     const [x, y] = footfall(u + phase, stride, lift);
-    return { x, y, angle: (Math.sign(stride) * tip * y) / max(1, lift) };
+    return { x, y, angle: (tip * y) / max(1, lift) };
   };
 /** Follows the body a moment late. */
 export const trail =

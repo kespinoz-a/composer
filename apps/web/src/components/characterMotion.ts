@@ -369,7 +369,7 @@ const mesh = (tile + 4) / cell;
 export function performMotion(performance: Performance, gait: Gait): Strip {
   const { eyes, temperament, square = false } = performance;
   const { layers, ink } = dissect(performance.pixels, eyes);
-  const { beat, every = 1, way = 1 } = gait;
+  const { beat, every = 1 } = gait;
   const strides = every * max(1, Math.round(loopSeconds[temperament] / beat / every));
   const seconds = strides * beat;
   const frames = Math.round(seconds * framesPerSecond);
@@ -488,7 +488,7 @@ export function performMotion(performance: Performance, gait: Gait): Strip {
     // A face that is going somewhere mostly looks there. Riding eyes keep still in their sockets.
     const spin = mode === "ride" ? min(1, abs(step.angle) / 1.2) : 0;
     const gaze = 1 - 0.7 * spin;
-    const lookX = (face.x * 0.7 + way * 1.4) * gaze;
+    const lookX = (face.x * 0.7 + 1.4) * gaze;
     const lookY = face.y * 0.8 * gaze;
     const seen = sockets.map(({ x, y, layer }) =>
       mode === "held" ? ([x + rise[0], y + rise[1]] as const) : place(layer, x, y),

@@ -8,6 +8,7 @@ import {
   breathe,
   creep,
   custom,
+  dart,
   dribble,
   flop,
   fly,
@@ -17,7 +18,6 @@ import {
   orbit,
   pace,
   path,
-  piston,
   roll,
   shuffle,
   stroll,
@@ -42,15 +42,22 @@ function around(u: number, [x, y]: Point) {
   return { x: pinch * (x * cos(a) - y * sin(a)) - x, y: pinch * (x * sin(a) + y * cos(a)) - y };
 }
 
+/** Leans the way the wave is going and curls over a moment after the one ahead. */
+const crest = ([a, b, c, d]: readonly [number, number, number, number], late: number) => ({
+  hip: [a, b] as const,
+  tip: [c, d] as const,
+  move: (u: number) => ({ turn: 0.34 + 0.34 * sin(tau * (u - late)) }),
+});
+
 /** Curious, Playful and Watchful poses of each shape. */
 export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
   Atoll: [
     // An egg of a wheel. It heaves itself over the narrow end every turn.
-    { beat: 1.55, carriage: roll(1, 1.6), way: 1 },
+    { beat: 1.55, carriage: roll(1.6) },
     // Somersaults from side to side of its triangle, one side a bound.
-    { beat: 0.62, every: 3, carriage: hop(9, { way: -1, spin: 1 / 3 }), way: -1 },
+    { beat: 0.62, every: 3, carriage: hop(9, { spin: 1 / 3 }) },
     // Teeters along on its narrow end like a top that never falls.
-    { beat: 1.05, carriage: waddle(0.42, { step: 3 }), way: 1 },
+    { beat: 1.05, carriage: waddle(0.42, { step: 3 }) },
   ],
   Flint: [
     // A pogo stick that opens like an umbrella each time it lands.
@@ -77,7 +84,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 0.78,
       carriage: path((u) => ({
-        x: 4.5 * sin(tau * u) - 1.6 * sin(tau * 2 * u),
+        x: -4.5 * cos(tau * u),
         y: -3.4 * max(0, sin(tau * u)),
         angle: -0.1 * sin(tau * u + 0.7),
       })),
@@ -102,17 +109,16 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       ],
     },
     // Cartwheels over its own knobs.
-    { beat: 1.5, carriage: roll(1, 1.8, 1.2), way: 1 },
-    // Frog kicks to the left with both arms at once.
+    { beat: 1.5, carriage: roll(1.8, 1.2) },
+    // Breaststroke. Two arms reach out ahead and sweep back together.
     {
       beat: 0.95,
-      carriage: fly({ way: -1, surge: 4.5, lift: 2, height: 1, drift: 2, pump: 0.3 }),
+      carriage: fly({ surge: 4.5, lift: 2, height: 1, drift: 2, pump: 0.3 }),
       limbs: [
-        wing([0, 0, 25, -16], 0.4),
-        wing([0, 8, 22, 20], -0.4),
+        wing([0, 0, 25, -16], -0.4),
+        wing([0, 8, 22, 20], 0.4),
         wing([-6, -4, -5, -23], -0.25),
       ],
-      way: -1,
     },
   ],
   Eddy: [
@@ -120,24 +126,23 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 0.52,
       carriage: path((u) => ({
-        x: 2.2 * sin(tau * u),
+        x: -2.2 * sin(tau * u),
         y: -2.4 * abs(sin(PI * u)),
         angle: 0.07 * sin(tau * u),
       })),
       limbs: [wing([-14, 0, 20, -20], 0.36), wing([-14, 4, 28, -2], -0.36)],
     },
     // Rolls, and drops through its own gap once a turn.
-    { beat: 1.5, carriage: roll(1, 1.5, 1.3), way: 1 },
-    // A shrimp. It curls up tight and that throws it backwards.
+    { beat: 1.5, carriage: roll(1.5, 1.3) },
+    // A hungry fish. Every gulp pulls it ahead.
     {
       beat: 1,
-      carriage: fly({ way: -1, surge: 5, lift: 2.5, drift: 2, pitch: 0.14, pump: 0.12 }),
+      carriage: fly({ surge: 5, lift: 2.5, drift: 2, pitch: 0.14, pump: 0.12 }),
       limbs: [
         wing([-8, -20, 26, 9], 0.36),
         wing([-16, 14, 20, 24], -0.36),
         brace([-22, -10, -22, 8]),
       ],
-      way: -1,
     },
   ],
   Switch: [
@@ -151,7 +156,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 0.56,
       carriage: path((u) => ({
-        x: 5 * sin(tau * u) + 1.4 * sin(tau * 3 * u),
+        x: -4 * sin(tau * 2 * u),
         y: -4.5 * abs(sin(tau * u)),
         angle: 0.24 * cos(tau * u),
         squash: 0.3 * cos(tau * 2 * u),
@@ -166,10 +171,10 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
         move: (s, u) => [5 * sin(tau * (u - 0.5 * s)) * (1 - s), 0],
       },
     },
-    // An accordion. The folds close up behind and open out ahead.
+    // An accordion. The back end closes up, then the front end opens out ahead.
     {
       beat: 0.9,
-      carriage: path((u) => ({ x: 3 * sin(tau * u), y: -1.5 + 1.5 * cos(tau * u) })),
+      carriage: path((u) => ({ y: -1.5 + 1.5 * cos(tau * u) })),
       spine: {
         points: [
           [28, 0],
@@ -179,7 +184,8 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
         upright: true,
         move: (s, u) => [
           (s - 0.5) * 17 * (0.5 - 0.5 * cos(tau * u)),
-          -9 * sin(PI * s) * (0.5 - 0.5 * cos(tau * (u - 0.08))),
+          -9 * sin(PI * s) * (0.5 - 0.5 * cos(tau * (u - 0.08))) -
+            6 * (s * max(0, sin(tau * u)) + (1 - s) * max(0, -sin(tau * u))),
         ],
       },
     },
@@ -206,7 +212,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     // With the ball in its lap it makes a wheel, and the ball rattles as it goes.
     {
       beat: 1.75,
-      carriage: roll(1, 1.8, 1.4),
+      carriage: roll(1.8, 1.4),
       parts: [
         custom((u) => ({ x: 2.5 * sin(tau * 2 * u), y: 2.5 * cos(tau * 3 * u), angle: -tau * u })),
       ],
@@ -217,7 +223,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 0.95,
       carriage: stroll({ bob: 2, tilt: 0.07, sway: 2.5 }),
-      limbs: [piston([-26, 27, 18, -26], 8, 0), piston([-8, 28, 28, -16], 8, 0.5)],
+      limbs: [leg([18, -26, -26, 27], 0, 10, 7), leg([28, -16, -8, 28], 0.3, 10, 7)],
       parts: [trail(-3, 4, 0.4, 0.3)],
     },
     // Walks on stilts with its hat hurrying behind.
@@ -229,7 +235,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     // A raft of slabs. The bottom slides ahead, the top catches up, then the hat.
     {
       beat: 1.05,
-      carriage: path((u) => ({ y: -1.5 + 1.5 * cos(tau * 2 * u), angle: 0.05 * sin(tau * u) })),
+      carriage: path((u) => ({ y: -3 * max(0, cos(tau * u)), angle: 0.05 * sin(tau * u) })),
       spine: {
         points: [
           [0, 18],
@@ -237,7 +243,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
           [0, -18],
         ],
         upright: true,
-        move: (s, u) => [8 * sin(tau * (u - 0.42 * s)), -5 * s * max(0, sin(tau * (u - 0.3)))],
+        move: (s, u) => [7 * dart(u - 0.42 * s), -5 * s * max(0, sin(tau * (u - 0.3)))],
       },
     },
   ],
@@ -252,23 +258,22 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
         leg([10, -8, 28, 8], 0.72, 11, 9),
       ],
     },
-    // A chicken. The head jabs forward, holds, and the legs catch up.
+    // A chicken. The legs run ahead and the head bobs after them.
     {
       beat: 0.72,
-      carriage: stroll({ bob: 2.4, tilt: 0.08, sway: -1 }),
+      carriage: stroll({ bob: 2.4, tilt: 0.08, sway: 1 }),
       limbs: [
-        leg([1, 6, 0, 28], 0, -9, 8),
-        leg([9, 2, 21, 21], 0.5, -9, 8),
+        leg([1, 6, 0, 28], 0, 9, 8),
+        leg([9, 2, 21, 21], 0.5, 9, 8),
         {
           hip: [6, -8],
           tip: [-23, -10],
           move: (u) => ({
-            dx: -5 * sin(tau * 2 * u) - 1.6 * sin(tau * 4 * u),
+            dx: 5 * dart(2 * u),
             dy: 1.5 * cos(tau * 2 * u),
           }),
         },
       ],
-      way: -1,
     },
     // A manta ray. Both fins sweep and the tail drags after.
     {
@@ -283,14 +288,14 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
   ],
   Knot: [
     // Goes end over end, big ring over small.
-    { beat: 1.6, carriage: roll(1, 1.9, 1.3), way: 1 },
+    { beat: 1.6, carriage: roll(1.9, 1.3) },
     // Two wheels and no bicycle. Front ring up, back ring up.
     {
       beat: 0.62,
       carriage: path((u) => ({
-        angle: 0.3 * sin(tau * u),
+        angle: -0.3 * sin(tau * u),
         y: -2 - 2.6 * cos(tau * 2 * u),
-        x: 3.5 * sin(tau * u + 1),
+        x: 2.4 * sin(tau * 2 * u),
       })),
       spine: creep(
         [
@@ -328,7 +333,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 0.72,
       carriage: path((u) => ({
-        x: 3.5 * sin(tau * u),
+        x: 3.5 * dart(u),
         y: -1.2 - 1.2 * cos(tau * u),
         angle: 0.1 * sin(tau * u + 0.8),
       })),
@@ -358,7 +363,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       ],
     },
     // Cartwheels.
-    { beat: 1.25, carriage: roll(1, 1.6, 1.3), way: 1 },
+    { beat: 1.25, carriage: roll(1.6, 1.3) },
     // Tiptoes with its arms up, and a ripple runs round all five.
     {
       beat: 1.1,
@@ -393,38 +398,40 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
         arm([10, 8, 28, -6], 0.24, -0.1),
       ],
     },
-    // A wave. It draws up, curls over and breaks to the left, again and again.
+    // A wave. It draws up, curls over and breaks to the right, again and again.
     {
       beat: 1.1,
       carriage: path((u) => ({
-        x: -4.5 * sin(tau * u),
+        x: 4.5 * sin(tau * u),
         y: -3 * max(0, sin(tau * u + 0.8)),
         squash: 0.34 * cos(tau * u + 0.5),
       })),
       limbs: [
-        arm([-12, 14, -20, -20], 0.32, 0),
-        arm([0, 14, -7, -26], 0.34, -0.06),
-        arm([8, 16, 10, -28], 0.36, -0.12),
+        crest([-12, 14, -20, -20], 0.12),
+        crest([0, 14, -7, -26], 0.06),
+        crest([8, 16, 10, -28], 0),
       ],
-      way: -1,
     },
-    // A comet flying left. The flames stream out behind.
+    // A hand on the loose. Three fingers reach out, grip and drag it along.
     {
-      beat: 0.52,
-      carriage: fly({ way: -1, lift: 1.6, surge: 1.6, drift: 5, bank: 0.16, pump: 0.08 }),
+      beat: 0.9,
+      carriage: path((u) => ({
+        x: 3 * dart(u + 0.25),
+        y: -1.5 + 1.5 * cos(tau * 2 * u),
+        angle: 0.09 * sin(tau * u),
+      })),
       limbs: [
-        arm([-12, -6, 27, -10], 0.24, 0),
-        arm([-10, 2, 27, 7], 0.24, -0.16),
-        arm([-8, 10, 20, 19], 0.24, -0.32),
+        arm([-12, -6, 27, -10], 0.24, 0.5),
+        arm([-10, 2, 27, 7], 0.2, 0.3),
+        leg([-8, 10, 20, 19], 0, 15, 11),
       ],
-      way: -1,
     },
   ],
   Crimp: [
-    // A worm with its head up. Humps travel down it to the tail.
+    // A caterpillar with its head up. Humps travel along it the way it is going.
     {
       beat: 1,
-      carriage: path((u) => ({ x: -2 * sin(tau * u), angle: 0.04 * sin(tau * u) })),
+      carriage: path((u) => ({ x: 2 * sin(tau * u), angle: 0.04 * sin(tau * u) })),
       spine: creep(
         [
           [-22, 10],
@@ -435,11 +442,10 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
           [20, 14],
           [24, -14],
         ],
-        -11,
+        11,
         10,
         0.9,
       ),
-      way: -1,
     },
     // A slinky. The head throws itself over and the tail follows.
     {
@@ -464,7 +470,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
         0.55,
       ),
     },
-    // A cobra. The coils slide side to side and the head stays level.
+    // A cobra. The coils lift and slide ahead in turn and the head stays level.
     {
       beat: 1.05,
       carriage: path((u) => ({ x: 1.5 * sin(tau * u), y: -1 + cos(tau * 2 * u) })),
@@ -478,7 +484,10 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
           [22, 14],
         ],
         upright: true,
-        move: (s, u) => [9 * (0.25 + s) * sin(tau * (u - 0.75 * s)), -2.5 * cos(tau * (2 * u - s))],
+        move: (s, u) => [
+          9 * (0.25 + s) * sin(tau * (u - 0.75 * s)),
+          -6 * s * max(0, cos(tau * (u - 0.75 * s))),
+        ],
       },
       eyes: "level",
     },
@@ -501,14 +510,14 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       beat: 0.74,
       carriage: path((u) => ({
         y: -9 * max(0, sin(tau * u)),
-        x: 4 * cos(tau * u),
+        x: -5 * cos(tau * u),
         angle: -0.24 * max(0, sin(tau * u)),
         squash: 0.4 * max(0, -sin(tau * u)) ** 2,
       })),
       parts: [
         custom((u) => ({
           y: -11 * max(0, -sin(tau * u)) + 3,
-          x: -4 * cos(tau * u),
+          x: 5 * cos(tau * u),
           angle: 0.3 * max(0, -sin(tau * u)),
         })),
       ],
@@ -552,7 +561,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
   ],
   Nova: [
     // Walks on the ends of its blades, hub upright.
-    { beat: 1.7, carriage: roll(1, 1.5, 1), eyes: "held" },
+    { beat: 1.7, carriage: roll(1.5, 1), eyes: "held" },
     // A propeller. It leans into the wind and flies.
     {
       beat: 0.66,
@@ -560,7 +569,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       eyes: "held",
     },
     // Tips onto each blade, almost stalls, and falls onto the next.
-    { beat: 2.6, carriage: roll(-1, 7, 1.6), eyes: "held", way: -1 },
+    { beat: 2.6, carriage: roll(7, 1.6), eyes: "held" },
   ],
   Delta: [
     // Strolls on big flat feet.
@@ -584,37 +593,40 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 1.05,
       carriage: fly({ surge: 5.5, lift: 1.5, drift: 2, height: 1, pump: 0.18 }),
-      limbs: [wing([16, -8, -26, -17], -0.42), wing([14, -2, -6, 24], 0.42)],
+      limbs: [wing([16, -8, -26, -17], 0.42), wing([14, -2, -6, 24], -0.42)],
     },
   ],
   Curl: [
     // A party horn rolling home. The loose end flicks as it goes under.
     {
       beat: 1.45,
-      carriage: roll(1, 1.4, 1.2),
+      carriage: roll(1.4, 1.2),
       limbs: [arm([-16, 20, 8, 28], 0.3, 0.1)],
     },
     // A snail. The tail stretches out behind, then hurries to catch up.
     {
       beat: 1.05,
-      carriage: path((u) => ({ x: 3 * sin(tau * u), angle: 0.13 * sin(tau * u + 0.9) })),
+      carriage: path((u) => ({
+        x: 3.5 * dart(u),
+        y: -1.5 * max(0, cos(tau * u)),
+        angle: 0.13 * sin(tau * u + 0.9),
+      })),
       limbs: [
         {
           hip: [10, 26],
           tip: [-25, 21],
-          move: (u) => ({ dx: 6 * cos(tau * u + 0.6), dy: -7 * max(0, sin(tau * u + 0.6)) }),
+          move: (u) => ({ dx: -6 * cos(tau * u + 0.6), dy: -7 * max(0, sin(tau * u + 0.6)) }),
         },
         brace([-20, -14, -21, 4]),
         brace([-21, 4, 4, 8]),
         brace([-10, -24, 26, -4]),
       ],
     },
-    // Winds itself tight, then lets the spring roll it backwards.
+    // Winds itself tight, then lets the spring roll it on.
     {
       beat: 1.9,
-      carriage: roll(-1, 1.6, 1.2),
+      carriage: roll(1.6, 1.2),
       bend: breathe(0.1, 0.5),
-      way: -1,
     },
   ],
   Gale: [
@@ -692,7 +704,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     // Two fish chasing each other in a circle that rolls.
     {
       beat: 2,
-      carriage: roll(1, 0.6, 0.5),
+      carriage: roll(0.6, 0.5),
       parts: [custom((u) => ({ x: 2.2 * sin(tau * 2 * u), y: 2.2 * cos(tau * 2 * u) }))],
     },
   ],
@@ -746,21 +758,22 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       parts: [trail(1.5, 1, 0, 0.14, 3)],
       eyes: "ride",
     },
-    // A rocket weaving upward on a flickering tail.
+    // A rocket climbing away to the right on a flickering tail.
     {
       beat: 0.9,
       carriage: path((u) => ({
-        x: 7 * sin(tau * u),
-        y: -2 - 3 * cos(tau * 2 * u),
-        angle: 0.36 * cos(tau * u),
+        x: 5 * dart(u) + 1.5 * sin(tau * 2 * u),
+        y: -4 * dart(u) + 3 * sin(tau * 2 * u),
+        angle: 1.3 + 0.2 * cos(tau * 2 * u),
       })),
       limbs: [arm([0, 0, 6, 27], 0.3, 0, 3)],
+      eyes: "level",
     },
     // Swoops low, climbs, and tips over the top again.
     {
       beat: 1.3,
       carriage: path((u) => ({
-        x: 5 * sin(tau * u + 1.2),
+        x: 5 * sin(tau * u - 1.2),
         y: 9 * sin(tau * u) - 1,
         angle: 0.42 * cos(tau * u),
         squash: -0.2 * cos(tau * u),
@@ -770,11 +783,11 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
   ],
   Prism: [
     // Tumbles face to face. Thud, thud, thud.
-    { beat: 2.1, carriage: roll(1, 3, 2.2) },
+    { beat: 2.1, carriage: roll(3, 2.2) },
     // Skips along and turns one face in every bound.
     { beat: 0.6, every: 6, carriage: hop(8, { spin: 1 / 6, lean: 0.06 }) },
     // Balances on each corner before it lets go.
-    { beat: 3.1, carriage: roll(-1, 14, 2.6), way: -1 },
+    { beat: 3.1, carriage: roll(14, 2.6) },
   ],
   Cove: [
     // Reaches out with one end, then drags the other up to it.
@@ -802,11 +815,11 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       beat: 0.9,
       carriage: fly({ lift: 5.5, surge: 2.5, pump: 0.25, height: 2 }),
       limbs: [
-        wing([-4, 20, -27, -8], 0.36),
-        wing([-3, 18, -16, -20], 0.24),
-        wing([-1, 18, -1, -27], 0.02),
-        wing([3, 18, 14, -21], 0.24),
-        wing([4, 20, 27, -9], 0.36),
+        wing([-4, 20, -27, -8], -0.36),
+        wing([-3, 18, -16, -20], -0.24),
+        wing([-1, 18, -1, -27], -0.02),
+        wing([3, 18, 14, -21], -0.24),
+        wing([4, 20, 27, -9], -0.36),
       ],
     },
     // A hermit crab in a hurry, shell wobbling a beat behind.
@@ -854,7 +867,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       ],
     },
     // The planet stays upright while its ring wheels it along.
-    { beat: 1.7, carriage: roll(1, 1.6, 1), eyes: "held" },
+    { beat: 1.7, carriage: roll(1.6, 1), eyes: "held" },
     // A flying saucer skimming like a flat stone.
     {
       beat: 0.95,
@@ -862,7 +875,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
         const v = u - Math.floor(u);
         return {
           y: 5 - 15 * v * (1 - v) * 1.4,
-          x: 4 * sin(tau * v - 0.8),
+          x: -4 * sin(tau * v),
           angle: 0.26 * sin(tau * v - 0.9) - 0.06,
           squash: 0.6 * max(0, 1 - Math.min(v, 1 - v) * 9),
         };
@@ -899,9 +912,9 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       beat: 1.1,
       carriage: fly({ surge: 4, lift: 1.6, drift: 3, pump: 0.32, height: 1 }),
       limbs: [
-        wing([8, -14, -22, -8], -0.26),
+        wing([8, -14, -22, -8], 0.2),
         arm([6, 0, -24, 14], 0.16, 0.2),
-        wing([12, 6, -6, 27], 0.26),
+        wing([12, 6, -6, 27], -0.2),
       ],
     },
   ],
@@ -918,9 +931,9 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       ],
     },
     // Cartwheels from knob to knob.
-    { beat: 1.45, carriage: roll(1, 1.8, 1.4) },
+    { beat: 1.45, carriage: roll(1.8, 1.4) },
     // A tossed jack. It lands on a new pair of knobs every time.
-    { beat: 0.8, every: 4, carriage: hop(12, { spin: 1 / 4, lean: 0, way: -1 }), way: -1 },
+    { beat: 0.8, every: 4, carriage: hop(12, { spin: 1 / 4, lean: 0 }) },
   ],
   Silk: [
     // Waltzes in a wide skirt, hat turning the other way.
@@ -955,7 +968,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     // Pirouettes. A quarter turn in every hop, always landing on a point.
     { beat: 0.66, every: 4, carriage: hop(10, { spin: 1 / 4, lean: 0 }), eyes: "held" },
     // Point to point to point.
-    { beat: 1.45, carriage: roll(1, 2, 1.6) },
+    { beat: 1.45, carriage: roll(2, 1.6) },
     // Stalks on its two lower points.
     {
       beat: 1.1,
@@ -985,9 +998,9 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 1.4,
       carriage: path((u) => ({
-        x: 4 * sin(tau * u),
-        y: -2.5 * cos(tau * 2 * u),
-        angle: 0.2 * sin(tau * u + 0.9),
+        x: 4 * dart(u),
+        y: 3.5 * sin(tau * u) - 1,
+        angle: 0.2 * cos(tau * u),
       })),
       limbs: [arm([-10, 4, 4, -27], 0.28, 0.02)],
     },
@@ -1024,11 +1037,11 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
   ],
   Halo: [
     // A lopsided wheel that bumps over its bead once a turn.
-    { beat: 1.6, carriage: roll(1, 1.4, 0.8) },
+    { beat: 1.6, carriage: roll(1.4, 0.8) },
     // The same bump at a run.
-    { beat: 1.15, carriage: roll(-1, 1, 0.6), way: -1 },
+    { beat: 1.15, carriage: roll(1, 0.6) },
     // Rolls slowly uphill and slips back a little each turn.
-    { beat: 2.2, carriage: roll(1, 5, 1) },
+    { beat: 2.2, carriage: roll(5, 1) },
   ],
   Notch: [
     // A paper dog on the run.
@@ -1084,22 +1097,18 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       parts: [dribble(0, { over: 2 })],
       apart: true,
     },
-    // A tadpole. The bubble rises and pops back.
+    // A dolphin. It leaps and dives nose first, and its bubble leaps after it.
     {
-      beat: 0.66,
-      carriage: fly({ way: -1, surge: 2, lift: 1.4, drift: 5, bank: 0.1, height: 0 }),
-      spine: wriggle(
-        [
-          [-26, 8],
-          [0, 6],
-          [29, -4],
-        ],
-        11,
-        0.7,
-        0.05,
-      ),
-      parts: [trail(3, 3, 0.3, 0)],
-      way: -1,
+      beat: 1,
+      carriage: path((u) => ({
+        x: 4 * cos(tau * u),
+        y: 6.5 * sin(tau * u) - 1,
+        angle: 0.5 * cos(tau * u),
+        squash: -0.25 * abs(cos(tau * u)),
+      })),
+      limbs: [arm([4, 2, 29, -4], 0.16, 0.45)],
+      parts: [custom((u) => ({ x: 4 * cos(tau * u - 0.9), y: 6 * sin(tau * u - 0.9) }))],
+      apart: true,
     },
   ],
   Bridge: [
@@ -1133,7 +1142,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
   ],
   Bramble: [
     // Rolls petal by petal with its face the right way up.
-    { beat: 2, carriage: roll(1, 6, 1.6), eyes: "held" },
+    { beat: 2, carriage: roll(6, 1.6), eyes: "held" },
     // Opens and closes like a jellyfish, turning as it goes.
     {
       beat: 0.9,
@@ -1146,9 +1155,8 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 0.78,
       every: 8,
-      carriage: hop(9, { spin: 1 / 8, lean: 0, way: -1 }),
+      carriage: hop(9, { spin: 1 / 8, lean: 0 }),
       eyes: "held",
-      way: -1,
     },
   ],
   Keel: [
@@ -1180,7 +1188,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       ],
     },
     // Rolls right over and comes up the other side, sails and all.
-    { beat: 2.6, carriage: roll(1, 1.2, 0.6) },
+    { beat: 2.6, carriage: roll(1.2, 0.6) },
   ],
   Purl: [
     // Chases its ball. It kicks, runs, and kicks again.
@@ -1204,22 +1212,21 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       ],
       apart: true,
     },
-    // A dung beetle. It leans on the ball and the ball keeps turning.
+    // A dung beetle heading home, with its ball rolling along behind.
     {
       beat: 0.82,
       carriage: path((u) => ({
-        x: -2.5 * sin(tau * 2 * u),
+        x: 2.5 * sin(tau * 2 * u),
         y: -2 * abs(sin(tau * u)),
-        angle: -0.16 + 0.05 * sin(tau * u),
+        angle: 0.16 + 0.05 * sin(tau * u),
       })),
       limbs: [
-        leg([0, 6, 6, 28], 0, -15, 9),
-        leg([10, 0, 26, -2], 0.5, -8, 6),
+        leg([0, 6, 6, 28], 0, 15, 9),
+        arm([10, 0, 26, -2], 0.26, 0.6),
         arm([-2, -6, -14, -26], 0.18, 0.2),
       ],
-      parts: [trundle(-1, 1.5)],
+      parts: [trundle(1, 1.5)],
       apart: true,
-      way: -1,
     },
     // Rides its ball.
     {
@@ -1235,18 +1242,18 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     },
   ],
   Glint: [
-    // Skates on its point, carving left and right.
+    // Skates on its point. It kicks off, leans into the glide and kicks again.
     {
       beat: 1.15,
       carriage: path((u, _, { ground }) => ({
-        x: 6 * sin(tau * u),
-        y: -1.6 * abs(cos(tau * u)),
+        x: 5.5 * dart(u),
+        y: -3.5 * max(0, cos(tau * u)),
         angle: 0.34 * sin(tau * u + 1.1),
         pivot: [2, ground],
       })),
     },
     // A rough stone tumbling downhill.
-    { beat: 1.7, carriage: roll(1, 2.6, 2) },
+    { beat: 1.7, carriage: roll(2.6, 2) },
     // Heaves a heavy base from corner to corner.
     { beat: 1.15, carriage: waddle(0.22, { step: 4, bounce: 0.4 }) },
   ],
@@ -1267,10 +1274,10 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     // Leans into it. Each bar shoots ahead along its own slope.
     {
       beat: 0.72,
-      carriage: path((u) => ({ x: 4 * sin(tau * u), y: -7 * sin(tau * u) })),
+      carriage: path((u) => ({ x: 5 * sin(tau * u - 0.7), y: -7 * sin(tau * u) })),
       parts: [
-        custom((u) => ({ x: 4 * sin(tau * (u - 0.33)), y: -7 * sin(tau * (u - 0.33)) })),
-        custom((u) => ({ x: 4 * sin(tau * (u - 0.67)), y: -7 * sin(tau * (u - 0.67)) })),
+        custom((u) => ({ x: 5 * sin(tau * (u - 0.33) - 0.7), y: -7 * sin(tau * (u - 0.33)) })),
+        custom((u) => ({ x: 5 * sin(tau * (u - 0.67) - 0.7), y: -7 * sin(tau * (u - 0.67)) })),
       ],
       apart: true,
     },
@@ -1278,18 +1285,18 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 1.05,
       carriage: path((u) => ({
-        x: 6 * sin(tau * u),
+        x: 5.5 * dart(u),
         y: -3.4 * sin(tau * u),
         angle: 0.1 * cos(tau * u),
       })),
       parts: [
         custom((u) => ({
-          x: 7 * sin(tau * (u - 0.33)),
+          x: 6 * dart(u - 0.33),
           y: -4 * sin(tau * (u - 0.33)),
           angle: 0.14 * cos(tau * (u - 0.33)),
         })),
         custom((u) => ({
-          x: 7 * sin(tau * (u + 0.33)),
+          x: 6 * dart(u + 0.33),
           y: -4 * sin(tau * (u + 0.33)),
           angle: 0.14 * cos(tau * (u + 0.33)),
         })),
@@ -1305,12 +1312,12 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       limbs: [flop([-18, 8, -18, -28], 0.3), flop([18, 8, 18, -28], 0.3)],
     },
     // A runaway hook. Long side, short side, long side.
-    { beat: 1.4, carriage: roll(1, 1.8, 1.5) },
+    { beat: 1.4, carriage: roll(1.8, 1.5) },
     // Scoops itself along like a hand digging.
     {
       beat: 0.92,
       carriage: path((u) => ({
-        x: 4.5 * sin(tau * u),
+        x: -4.5 * cos(tau * u),
         y: -3 * max(0, sin(tau * u)),
         angle: 0.22 * sin(tau * u + 1.2),
       })),
@@ -1322,14 +1329,14 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 0.3,
       carriage: path((u, t) => ({
-        x: 6 * sin(tau * t),
+        x: 5.5 * dart(t),
         y: -3 + 4 * sin(tau * 3 * t) + 1.2 * cos(tau * u),
-        angle: 0.14 * cos(tau * t) + 0.05 * sin(tau * 3 * t),
+        angle: 0.1 + 0.1 * cos(tau * t) + 0.05 * sin(tau * 3 * t),
       })),
       limbs: [wing([-15, 0, -28, 0], 0.7), wing([15, 0, 28, 0], 0.7)],
     },
     // Wheels along on the corners of its wrapper.
-    { beat: 1.35, carriage: roll(1, 1.6, 1.2), eyes: "held" },
+    { beat: 1.35, carriage: roll(1.6, 1.2), eyes: "held" },
     // Balances on one twist and swings the other like a tail.
     {
       beat: 0.8,
@@ -1358,23 +1365,23 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       beat: 0.78,
       carriage: path((u) => ({
         y: -7 * max(0, sin(tau * u)),
-        x: 3 * cos(tau * u),
+        x: -3 * cos(tau * u),
         angle: 0.16 * sin(tau * u),
       })),
       parts: [
         custom((u) => ({
           y: -9 * max(0, sin(tau * (u - 0.25))),
-          x: 2 * cos(tau * (u - 0.25)),
+          x: -2 * cos(tau * (u - 0.25)),
           angle: tau * u,
         })),
         custom((u) => ({
           y: -7 * max(0, sin(tau * (u - 0.5))),
-          x: 3 * cos(tau * (u - 0.5)),
+          x: -3 * cos(tau * (u - 0.5)),
           angle: 0.2 * sin(tau * (u - 0.5)),
         })),
         custom((u) => ({
           y: -7 * max(0, sin(tau * (u - 0.75))),
-          x: 3 * cos(tau * (u - 0.75)),
+          x: -3 * cos(tau * (u - 0.75)),
           angle: 0.2 * sin(tau * (u - 0.75)),
         })),
       ],
@@ -1383,7 +1390,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     // Four pieces rolling as one wheel, coming loose and closing up again.
     {
       beat: 2.3,
-      carriage: roll(1, 1.8, 1.2),
+      carriage: roll(1.8, 1.2),
       parts: [
         custom((u, _t, box) => {
           const loose = 0.13 * (1 - cos(tau * 4 * u));
@@ -1401,8 +1408,8 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       beat: 1.2,
       carriage: path((u) => ({
         angle: 0.2 * sin(tau * u),
-        x: 4 * sin(tau * u),
-        y: -2 * cos(tau * 2 * u),
+        x: 4 * dart(u),
+        y: -3 * max(0, cos(tau * u)),
       })),
       parts: [
         custom((u) => ({ angle: 0.26 * sin(tau * u - 0.5), x: 3 * sin(tau * u - 0.5) })),
@@ -1418,8 +1425,8 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       beat: 0.92,
       carriage: path((u) => ({
         y: -7 * abs(sin(PI * u)) + 2,
-        angle: 0.24 * cos(tau * u),
-        x: 3 * sin(tau * u),
+        angle: -0.18 * sin(tau * u),
+        x: -4.5 * sin(tau * u),
       })),
       parts: [
         custom((u) => ({ angle: 0.2 * cos(tau * u - 0.7), x: -1.5 * cos(tau * u - 0.7) })),
@@ -1438,7 +1445,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
         custom((u) => ({
           angle: 0.62 * sin(tau * u),
           x: -2 - 4 * sin(tau * u),
-          y: -4 * max(0, cos(tau * u)),
+          y: -4 * max(0, -cos(tau * u)),
         })),
         trail(2, 1, 0.8, 0.1),
       ],
@@ -1458,19 +1465,18 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       limbs: [arm([-2, 10, 12, -14], 0.2, -0.2)],
     },
     // A skittle that got up and rolled away.
-    { beat: 1.9, carriage: roll(1, 2, 1.4) },
+    { beat: 1.9, carriage: roll(2, 1.4) },
   ],
   Spur: [
     // Arm over arm, with its ball rolling alongside.
-    { beat: 1.8, carriage: roll(1, 2.4, 1.7), parts: [trundle(2, 1.5)], apart: true },
+    { beat: 1.8, carriage: roll(2.4, 1.7), parts: [trundle(2, 1.5)], apart: true },
     // Kicks the ball up with each arm that comes round.
     {
       beat: 0.62,
       every: 4,
-      carriage: hop(7, { spin: 1 / 4, lean: 0, way: -1 }),
-      parts: [dribble(0.5, { way: -1, over: 5 })],
+      carriage: hop(7, { spin: 1 / 4, lean: 0 }),
+      parts: [dribble(0.5, { over: 5 })],
       apart: true,
-      way: -1,
     },
     // Walks astride its ball and dribbles it between its feet.
     {
@@ -1513,7 +1519,7 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
     {
       beat: 0.62,
       carriage: path((u) => ({
-        x: 3.5 * sin(tau * u),
+        x: -3.5 * sin(tau * u),
         y: -2 * abs(sin(PI * u)),
         angle: 0.05 * sin(tau * u),
       })),
@@ -1524,11 +1530,11 @@ export const gaits: Record<Silhouette, readonly [Gait, Gait, Gait]> = {
       ],
       parts: [
         custom((u) => ({
-          x: 5 * sin(tau * u - 0.9) + 2,
+          x: -5 * sin(tau * u - 0.9) + 2,
           y: -4 * abs(sin(PI * u)),
           angle: tau * u,
         })),
-        custom((u) => ({ x: 5 * sin(tau * u - 0.9) + 3, y: 4 * sin(tau * u), angle: tau * u })),
+        custom((u) => ({ x: -5 * sin(tau * u - 0.9) + 3, y: 4 * sin(tau * u), angle: tau * u })),
       ],
       apart: true,
     },
@@ -1548,12 +1554,12 @@ export const legacyGaits: Record<LegacyShape, Gait> = {
     carriage: stroll({ bob: 3, tilt: 0.11 }),
     limbs: [leg([-18, 0, -18, 26], 0, 12, 10), leg([18, 0, 18, 26], 0.5, 12, 10)],
   },
-  Flare: { beat: 1.7, carriage: roll(1, 6, 1.8) },
+  Flare: { beat: 1.7, carriage: roll(6, 1.8) },
   // Zigzags on its point.
   Bolt: {
     beat: 0.56,
     carriage: path((u) => ({
-      x: 5 * sin(tau * u) + 1.4 * sin(tau * 3 * u),
+      x: -4 * sin(tau * 2 * u),
       y: -4.5 * abs(sin(tau * u)),
       angle: 0.24 * cos(tau * u),
       squash: 0.3 * cos(tau * 2 * u),
@@ -1582,7 +1588,7 @@ export const legacyGaits: Record<LegacyShape, Gait> = {
     carriage: hop(8, { lean: 0.14 }),
     limbs: [flop([-16, 8, -29, -20], 0.26), flop([0, 0, 0, -26], 0), flop([16, 8, 29, -20], 0.26)],
   },
-  Pebble: { beat: 1.7, carriage: roll(1, 1.6, 1) },
+  Pebble: { beat: 1.7, carriage: roll(1.6, 1) },
   // Billows along. Each puff swells as the one before it settles.
   Cloud: {
     beat: 1.15,
@@ -1605,7 +1611,7 @@ export const legacyGaits: Record<LegacyShape, Gait> = {
     carriage: hop(12, { crouch: 1.6, push: 0.4 }),
     limbs: [arm([0, 0, 13, -28], 0.3, 0.35)],
   },
-  Spin: { beat: 1.8, carriage: roll(1, 2.4, 1.7) },
+  Spin: { beat: 1.8, carriage: roll(2.4, 1.7) },
   // Hovers on a rippling brim.
   Saturn: {
     beat: 0.9,
@@ -1630,12 +1636,12 @@ export const legacyGaits: Record<LegacyShape, Gait> = {
     })),
     limbs: [arm([4, 4, -20, 26], 0.3, 0.1)],
   },
-  Loop: { beat: 1.5, carriage: roll(1, 1, 0.5) },
+  Loop: { beat: 1.5, carriage: roll(1, 0.5) },
   // A kite pulling at its string.
   Sail: {
     beat: 1.2,
     carriage: path((u) => ({
-      x: 7 * sin(tau * u),
+      x: 6 * dart(u),
       y: -2 + 4 * sin(tau * 2 * u),
       angle: 0.34 * sin(tau * u + 0.8),
     })),
