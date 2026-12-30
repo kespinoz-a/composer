@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   threadIssueKeyOf,
   threadIssueKeysEqual,
-  type ScopedThreadRef,
   type ThreadIssueLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";

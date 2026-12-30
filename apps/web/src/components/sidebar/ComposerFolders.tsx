@@ -1,7 +1,8 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadAttentionKind } from "@t3tools/client-runtime/state/thread-status";
-import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, type ReactNode, useLayoutEffect, useRef } from "react";
 import { cn } from "~/lib/utils";

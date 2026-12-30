@@ -1,4 +1,5 @@
-import type { EnvironmentId, IssueScopeRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { IssueScopeRef } from "@t3tools/contracts/issue";
 import type { Editor } from "@tiptap/core";
 import { msg, useGT, useMessages } from "gt-react";
 import {

@@ -1,11 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import {
-  threadIssueKeyOf,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadIssueLink,
-} from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { threadIssueKeyOf, type ThreadIssueLink } from "@t3tools/contracts/issue";
 import { formatCount } from "@t3tools/shared/usageFormat";
 import { useGT, useLocale, plural, part } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";

@@ -1,7 +1,8 @@
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import { limitTitleMessage, VOICE_MESSAGE } from "./threadTitleContext.ts";
-import type { BranchNamingOptions, ChatAttachment } from "@t3tools/contracts";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { BranchNamingOptions } from "@t3tools/contracts/settings";
 
 import { limitSection } from "./textGenerationUtils.ts";
 import type { ReviewGuideStackLayer } from "./textGeneration.ts";
@@ -459,7 +460,8 @@ function regenerateThreadTitlePrompt(
   const previousFits = hasInstructions || previousTitle.trim().split(/\s+/u).length <= 3;
   return `Regenerate the title for an existing T3 Code thread so the user can recognize it weeks later.
 ${previousFits ? "The previous title was" : "Replace this overlong title with a shorter label of at most three words:"} ${JSON.stringify(previousTitle)}.
-Return JSON with keys title and needsRefinement. Set needsRefinement to false.
+Return JSON with keys title, needsRefinement, and declined. Set needsRefinement to false.
+Set declined to true only if you will not name the thread's subject, such as when the user asked to keep it out of the title. The thread then keeps its previous title. Never answer with a refusal or a stand-in such as "Private thread" as the title. Otherwise set declined to false.
 
 Determine the title in this order:
 1. Read the USER messages in order. When the user switches tasks, name the new outcome. If many requests build a larger change across one product, identify the subject shared by those requests. Weigh how many requests touch a topic, not the length or position of any one message. Acknowledgments and requests to continue, verify or ship carry the existing goal forward.
@@ -550,10 +552,18 @@ export function buildThreadTitlePrompt(input: ThreadTitlePromptInput) {
     prompt +=
       "\n\nFinal title constraint: prefer two words, never more than three. Rewrite any longer title, including an old title, as a complete short label.";
   }
-  const outputSchema = Schema.Struct({
+  const titleFields = {
     title: Schema.String,
     needsRefinement: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  });
-
-  return { prompt, outputSchema };
+  };
+  if (input.previousTitle === undefined) {
+    return { prompt, outputSchema: Schema.Struct(titleFields) };
+  }
+  return {
+    prompt,
+    outputSchema: Schema.Struct({
+      ...titleFields,
+      declined: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+    }),
+  };
 }

@@ -6,13 +6,13 @@ import {
   issueCommentDraftAtom,
 } from "@t3tools/client-runtime/state/issues";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   ISSUE_UPLOAD_MEDIA_MAX_BYTES,
-  type EnvironmentId,
   type IssueCommentAudience,
   type IssueRef,
   type IssueScopeRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
 import { useMessages, msg, useGT } from "gt-react";
 import { ArrowUpIcon, ChevronDownIcon, ImagePlusIcon } from "lucide-react";
 import {

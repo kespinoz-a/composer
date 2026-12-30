@@ -1,8 +1,6 @@
-import {
-  ISSUE_TRACKER_MEDIA_ASSET,
-  type EnvironmentId,
-  type IssueScopeRef,
-} from "@t3tools/contracts";
+import { ISSUE_TRACKER_MEDIA_ASSET } from "@t3tools/contracts/assets";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { IssueScopeRef } from "@t3tools/contracts/issue";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useGT } from "gt-react";
 import { ExternalLinkIcon, LoaderCircleIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";

@@ -5,8 +5,11 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeStdio from "@effect/platform-node/NodeStdio";
 import inter from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2";
 import { diagramError, SketchpadDiagram } from "@t3tools/shared/sketchpad";
+import * as McpProtocol from "effect/ai/McpProtocol";
 // oxlint-disable-next-line t3code/no-raw-mcp-registration -- standalone local stdio process, never registered on the server's /mcp endpoint.
-import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai";
+import * as McpServer from "effect/ai/McpServer";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

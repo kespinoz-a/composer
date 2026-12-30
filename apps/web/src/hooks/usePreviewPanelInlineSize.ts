@@ -53,29 +53,40 @@ export function usePreviewPanelInlineSize(
     const row = container ?? (enabled ? host.parentElement : null) ?? null;
     // The panel's own window: a thread pop-out has its own width.
     const view = host.ownerDocument.defaultView ?? window;
-    // Ref callbacks run before paint, so the width is clamped without an over-wide
-    // flash on mount. Ignore row changes beyond the cap during sidebar drags.
-    const measure = () => {
-      const available = row ? row.clientWidth - SIBLING_COLUMN_MIN_WIDTH : Infinity;
+    // Row changes beyond the cap keep the same limit, so a sidebar drag skips re-rendering the owner.
+    let rowWidth: number | undefined;
+    const updateMaxWidth = () => {
+      const available = rowWidth === undefined ? Infinity : rowWidth - SIBLING_COLUMN_MIN_WIDTH;
       setViewportWidth(view.innerWidth);
       setRowLimit(
         available < view.innerWidth * PREVIEW_PANEL_MAX_WIDTH_FRACTION ? available : Infinity,
       );
     };
-    measure();
     let frame = 0;
     const onResize = () => {
       if (frame !== 0) return;
-      frame = window.requestAnimationFrame(() => {
+      frame = view.requestAnimationFrame(() => {
         frame = 0;
-        measure();
+        updateMaxWidth();
       });
     };
     view.addEventListener("resize", onResize);
-    const stopObserving = row ? observeResize(row, measure) : undefined;
+    // The first observation is flushed before paint, so the width is clamped without an
+    // over-wide flash and without forcing layout from the ref callback (a row clientWidth read).
+    let stopObserving: (() => void) | undefined;
+    if (row) {
+      stopObserving = observeResize(row, (entries) => {
+        const entry = entries.at(-1);
+        if (!entry) return;
+        rowWidth = entry.contentRect.width;
+        updateMaxWidth();
+      });
+    } else {
+      updateMaxWidth();
+    }
     return () => {
       view.removeEventListener("resize", onResize);
-      if (frame !== 0) window.cancelAnimationFrame(frame);
+      if (frame !== 0) view.cancelAnimationFrame(frame);
       stopObserving?.();
     };
   };

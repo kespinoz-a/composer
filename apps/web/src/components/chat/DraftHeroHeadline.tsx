@@ -1,7 +1,7 @@
 import { T, useGT } from "gt-react";
 import { ListTreeIcon } from "lucide-react";
 import { isTriagePrompt } from "@t3tools/shared/triagePrompt";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useEnvironments } from "~/state/environments";
 import { TriageDraftHero } from "./TriageDraftHero";

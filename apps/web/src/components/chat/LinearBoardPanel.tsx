@@ -1,5 +1,6 @@
 import { groupIssues, issueMoreFailureForHost } from "@t3tools/client-runtime/issue-list";
-import type { IssueListEntry, IssueListInput, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { IssueListEntry, IssueListInput } from "@t3tools/contracts/issue";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {

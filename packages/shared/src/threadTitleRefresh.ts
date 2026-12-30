@@ -1,8 +1,8 @@
-import {
-  CommandId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2Command,
-} from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2Command,
+} from "@t3tools/contracts/orchestrationV2";
 
 // Every host already echoes title request IDs. This also identifies background updates on
 // older hosts, without adding a new command or making manual regeneration look automatic.

@@ -20,3 +20,6 @@ export function readAgentDiagram({ item, visibility }: ThreadStructureVisibleTur
   const input = decode(item.input);
   return input._tag === "Some" && !diagramError(input.value) ? input.value : undefined;
 }
+
+export const selectNewestDrawing = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
+  rows.findLast((row) => readAgentDiagram(row) !== undefined);

@@ -1,7 +1,8 @@
-import { useAtom } from "@effect/atom-react";
+import { useAtom, useAtomValue } from "@effect/atom-react";
 import { msg, useMessages } from "gt-react";
 import { useLayoutEffect, useEffect, useState, useRef } from "react";
-import type { EnvironmentId, IssueListCursors } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { IssueListCursors } from "@t3tools/contracts/issue";
 import type { IssueListTarget } from "~/state/issues";
 import {
   applyIssueContinuations,
@@ -13,12 +14,29 @@ import {
 import { useAtomCommand } from "~/state/use-atom-command";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import { environmentSummaries } from "~/state/presentation";
 import { issueEnvironment, useIssueList } from "~/state/issues";
 
 export function usePagedIssues(targets: readonly IssueListTarget[]) {
   const resolve = useMessages();
-  const list = useIssueList(targets);
+  const connections = useAtomValue(environmentSummaries.environmentsAtom);
+  const read = useIssueList(targets);
+  // A saved list settles while its machine connects. It counts as loading then, as without one, but
+  // not once connecting has failed before the first answer: a machine that is down holds up no other.
+  const list = {
+    ...read,
+    isPending:
+      read.isPending ||
+      read.answers.some(([environmentId, answer]) =>
+        connections.some(
+          (each) =>
+            each.environmentId === environmentId &&
+            (each.connectionState === "connecting" || each.connectionState === "reconnecting") &&
+            (each.connectionError === null || !("saved" in answer)),
+        ),
+      ),
+  };
   // Refreshing a list still loading would cancel it and start over, losing the scopes already read.
   useLiveRefresh(
     () => {
