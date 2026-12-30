@@ -4,7 +4,8 @@ import { threadAttentionKind } from "@t3tools/client-runtime/state/thread-status
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import { T, useGT, useMessages } from "gt-react";
-import { type ComponentProps, type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -26,7 +27,11 @@ import { useActiveRowTint } from "./SidebarThreadRow";
 /** The folder's sidebar tree row; its thread rows name it as their parent. */
 export const composerFolderRowId = (id: string) => `composer-folder:${id}`;
 
-const maxFaces = 5;
+// One face and the gap after it, in rem. A count or a failure dot takes a face's place.
+const faceWidth = 1.25;
+const faceGap = 0.1875;
+/** The line never holds fewer places than this, however long the folder's name. */
+const minPlaces = 6;
 
 type Face = {
   readonly key: string;
@@ -51,13 +56,84 @@ function faceOf(thread: EnvironmentThreadShell, visits: Readonly<Record<string, 
 }
 
 /** Whoever is waiting always shows; the rest fill the line in the folder's order. */
-function shownFaces(faces: readonly Face[]) {
-  if (faces.length <= maxFaces) return faces;
+function shownFaces(faces: readonly Face[], places: number) {
+  if (faces.length <= places) return faces;
   const waits = (face: Face) => face.status !== null && face.status !== "working";
   const shown = new Set(
-    [...faces.filter(waits), ...faces.filter((face) => !waits(face))].slice(0, maxFaces),
+    [...faces.filter(waits), ...faces.filter((face) => !waits(face))].slice(0, places - 1),
   );
   return faces.filter((face) => shown.has(face));
+}
+
+/** A closed folder's agents, as many as fit beside its name. */
+function FolderFaces({
+  faces,
+  failed,
+  onOpenThread,
+}: {
+  faces: readonly Face[];
+  failed: boolean;
+  onOpenThread: (thread: ScopedThreadRef) => void;
+}) {
+  const m = useMessages();
+  const [places, setPlaces] = useState(minPlaces);
+  const lineRef = (line: HTMLElement | null) =>
+    line
+      ? observeResize(line, () => {
+          const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+          // clientWidth is rounded, so allow it a pixel.
+          const width = (line.clientWidth + 1) / rem;
+          setPlaces(Math.floor((width + faceGap) / (faceWidth + faceGap)));
+        })
+      : undefined;
+  const dot = failed ? 1 : 0;
+  const shown = shownFaces(faces, places - dot);
+  const least = Math.min(faces.length, minPlaces) + dot;
+  return (
+    <span
+      ref={lineRef}
+      style={{ minWidth: `${least * (faceWidth + faceGap) - faceGap}rem` }}
+      className="ms-1 flex flex-1 items-center justify-end gap-0.75"
+    >
+      {failed ? (
+        <span className="me-1 flex">
+          <FailureDot />
+        </span>
+      ) : null}
+      {shown.map((face) => (
+        <SharedTooltipTrigger
+          key={face.key}
+          side="top"
+          label={face.title}
+          render={
+            <button
+              type="button"
+              // The agents are a step away with the arrow keys once the folder is open.
+              tabIndex={-1}
+              aria-label={`${face.title}${face.status ? m(FOLDER_DOT_LABEL[face.status]) : ""}`}
+              data-folder-face={face.status ?? "idle"}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenThread(face.threadRef);
+              }}
+              className={cn(
+                "flex cursor-pointer transition-[opacity,filter] duration-200 hover:opacity-100 hover:saturate-100 motion-reduce:transition-none",
+                face.status === null && "opacity-30 saturate-50",
+                face.status === "working" && "opacity-75",
+              )}
+            />
+          }
+        >
+          <ThreadCharacter thread={face.threadRef} working={face.status === "working"} />
+        </SharedTooltipTrigger>
+      ))}
+      {faces.length > shown.length ? (
+        <span className="ps-0.5 text-xs text-secondary-label tabular-nums">
+          +{faces.length - shown.length}
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 function FolderNameInput(props: { name: string; onDone: (name: string | null) => void }) {
@@ -137,7 +213,6 @@ function Folder({
   );
   // A finished run or a question: either way an agent has something for the user.
   const calls = status === "unread" || status === "attention";
-  const shown = shownFaces(faces);
   const headingRef = (row: HTMLElement | null) =>
     openFace ? revealRow(row, openFace.key) : undefined;
   return (
@@ -184,49 +259,17 @@ function Folder({
           <span
             dir={textDirection(name)}
             className={cn(
-              "min-w-0 flex-1 truncate text-xs leading-5",
+              "min-w-0 truncate text-xs leading-5",
+              !(closed && members.length > 0) && "flex-1",
               calls ? "font-semibold" : "font-medium",
             )}
           >
             {name}
           </span>
         )}
-        {status === "failed" ? <FailureDot /> : null}
+        {status === "failed" && !closed ? <FailureDot /> : null}
         {naming || members.length === 0 ? null : closed ? (
-          <span className="flex shrink-0 items-center gap-0.75">
-            {shown.map((face) => (
-              <SharedTooltipTrigger
-                key={face.key}
-                side="top"
-                label={face.title}
-                render={
-                  <button
-                    type="button"
-                    // The agents are a step away with the arrow keys once the folder is open.
-                    tabIndex={-1}
-                    aria-label={`${face.title}${face.status ? m(FOLDER_DOT_LABEL[face.status]) : ""}`}
-                    data-folder-face={face.status ?? "idle"}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onOpenThread(face.threadRef);
-                    }}
-                    className={cn(
-                      "flex cursor-pointer transition-[opacity,filter] duration-200 hover:opacity-100 hover:saturate-100 motion-reduce:transition-none",
-                      face.status === null && "opacity-30 saturate-50",
-                      face.status === "working" && "opacity-75",
-                    )}
-                  />
-                }
-              >
-                <ThreadCharacter thread={face.threadRef} working={face.status === "working"} />
-              </SharedTooltipTrigger>
-            ))}
-            {faces.length > shown.length ? (
-              <span className="ps-0.5 text-xs text-secondary-label tabular-nums">
-                +{faces.length - shown.length}
-              </span>
-            ) : null}
-          </span>
+          <FolderFaces faces={faces} failed={status === "failed"} onOpenThread={onOpenThread} />
         ) : (
           <span className="shrink-0 text-xs text-secondary-label tabular-nums">
             {members.length}
