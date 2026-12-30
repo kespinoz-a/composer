@@ -20,7 +20,7 @@ import { ThreadCharacter } from "../ThreadCharacter";
 import { ScrollArea } from "../ui/scroll-area";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarGroup } from "../ui/sidebar";
-import type { ComposerFolder } from "./composerFolders";
+import type { ComposerFolder } from "./composerFolderState";
 import { FailureDot, FOLDER_DOT_LABEL, UnreadTurnMark } from "./SidebarStatusDot";
 import { useActiveRowTint } from "./SidebarThreadRow";
 

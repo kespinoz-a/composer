@@ -227,7 +227,7 @@ import {
   toggleFolder,
   useComposerFolders,
   type ComposerFolder,
-} from "./sidebar/composerFolders";
+} from "./sidebar/composerFolderState";
 import { cn } from "~/lib/utils";
 import {
   buildDraftActionMenuItems,
