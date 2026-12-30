@@ -339,7 +339,7 @@ it.each(["hasPendingApprovals"] as const)(
 
 it("chimes only for new questions and approvals with regular notifications off", async () => {
   await using app = setup();
-  using _bridge = stubGlobal("desktopBridge", {});
+  using _bridge = stubGlobal("desktopBridge", { getClientPlatform: () => "darwin" });
   state.mode = "off";
   state.chime = "round-tone";
   state.shells.set("one", shell({ hasPendingApprovals: true }));
