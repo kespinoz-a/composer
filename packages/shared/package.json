@@ -5,7 +5,6 @@
   "exports": {
     "./directoryEntries": "./src/directoryEntries.ts",
     "./sketchpad": "./src/sketchpad.ts",
-    "./sketchpad": "./src/sketchpad.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./formatBytes": "./src/formatBytes.ts",
     "./messageTimestamp": "./src/messageTimestamp.ts",
