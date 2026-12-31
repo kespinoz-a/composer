@@ -144,6 +144,7 @@ import {
   useMarkThreadVisited,
   useThreadActions,
 } from "../hooks/useThreadActions";
+import { createLiveScratchProjectActions } from "../hooks/useScratchProject";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
@@ -259,7 +260,6 @@ import {
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
   resolveSidebarReorderableThreadKeys,
-  shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
   shouldNavigateAfterThreadPark,
   sidebarListItemId,
@@ -4190,11 +4190,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const viewed = newThreadContext.activeThread ?? newThreadContext.activeDraftThread;
   const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
-  const canReuseCurrentProject = shouldCreateNewThreadInCurrentProject(
-    hasEnvironmentFilter,
-    scopeGroups.length,
-    projectGroups.length,
-  );
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
     const scopedProjectRef = resolveScopedNewThreadProjectRef({
       shiftKey: event?.shiftKey ?? false,
@@ -4211,8 +4206,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       void handleNewThread(readNewThreadProjectRef(scopedProjectRef));
       return;
     }
-    if (event?.shiftKey || canReuseCurrentProject) {
-      if (isMobile) setOpenMobile(false);
+    if (isMobile) setOpenMobile(false);
+    // Never ask first. With nothing open to go by, the draft itself has the project picker.
+    if (
+      newThreadContext.routeThreadRef ||
+      newThreadContext.routeDraftId ||
+      event?.shiftKey ||
+      !createLiveScratchProjectActions(handleNewThread).startUnassignedThread(
+        newThreadContext.defaultProjectRef?.environmentId ?? null,
+      )
+    ) {
       // With no current or open project, such as when every project is archived, pick one.
       void startNewThreadFromContext({
         activeDraftThread: newThreadContext.activeDraftThread,
@@ -4222,15 +4225,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }).then((started) => {
         if (!started) openCommandPalette({ open: "new-thread-in" });
       });
-      return;
     }
-    if (isMobile) setOpenMobile(false);
-    openCommandPalette({ open: "new-thread-in" });
   };
 
   const newThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "chat.new") ??
-    (canReuseCurrentProject ? shortcutLabelForCommand(keybindings, "chat.newLocal") : undefined);
+    shortcutLabelForCommand(keybindings, "chat.newLocal");
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
   return (
     <SidebarFolderDrop>
@@ -4303,7 +4303,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
-              showNewThreadInProjectHint={!canReuseCurrentProject}
+              // Only a filter makes a plain click start somewhere else.
+              showNewThreadInProjectHint={!boringSidebarEnabled && scopedProjectGroups.length === 1}
               searchInputRef={threadSearchInputRef}
               searchQuery={threadSearchQuery}
               onSearchQueryChange={changeThreadSearch}

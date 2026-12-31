@@ -34,6 +34,7 @@ import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture } from "../test-fixtures";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { createLiveScratchProjectActions } from "../hooks/useScratchProject";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
@@ -69,6 +70,7 @@ vi.mock("../state/entities", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
+vi.mock("../hooks/useScratchProject", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
 vi.mock("../state/session", { spy: true });
@@ -111,9 +113,10 @@ function project(id: string): Project {
 
 describe("sidebar header new thread", () => {
   it.each([
-    { mode: "normal", count: 2, shift: false, picker: true },
-    { mode: "boring", count: 1, shift: false, picker: false },
-  ] as const)("$mode sidebar, $count projects, shift=$shift: picker=$picker", async (scenario) => {
+    { mode: "normal", viewing: false, shift: false, unassigned: true },
+    { mode: "normal", viewing: true, shift: false, unassigned: false },
+    { mode: "boring", viewing: false, shift: true, unassigned: false },
+  ] as const)("$mode sidebar, viewing=$viewing, shift=$shift", async (scenario) => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
@@ -121,7 +124,7 @@ describe("sidebar header new thread", () => {
       ...DEFAULT_CLIENT_SETTINGS,
       boringSidebarEnabled: scenario.mode === "boring",
     });
-    const projects = [project("active"), project("idle")].slice(0, scenario.count);
+    const projects = [project("active"), project("idle")];
     const currentProjectRef = {
       environmentId: projects[0]!.environmentId,
       projectId: projects[0]!.id,
@@ -134,9 +137,12 @@ describe("sidebar header new thread", () => {
       defaultProjectRef: currentProjectRef,
       defaultProjectFallbackReady: true,
       handleNewThread: startThread,
-      routeDraftId: null,
+      routeDraftId: scenario.viewing ? DraftId.make("viewed") : null,
       routeThreadRef: null,
     });
+    const startUnassignedThread = vi.fn(() => true);
+    vi.mocked(createLiveScratchProjectActions).mockReturnValue({ startUnassignedThread } as never);
+    stack.defer(() => vi.mocked(createLiveScratchProjectActions).mockRestore());
     vi.mocked(openCommandPalette).mockClear();
     await using screen = await render(
       <SidebarProvider>
@@ -148,11 +154,12 @@ describe("sidebar header new thread", () => {
       modifiers: scenario.shift ? ["Shift"] : [],
     });
 
-    if (scenario.picker) {
-      expect(openCommandPalette).toHaveBeenCalledExactlyOnceWith({ open: "new-thread-in" });
+    expect(openCommandPalette).not.toHaveBeenCalled();
+    if (scenario.unassigned) {
+      expect(startUnassignedThread).toHaveBeenCalledExactlyOnceWith("local");
       expect(startThread).not.toHaveBeenCalled();
     } else {
-      expect(openCommandPalette).not.toHaveBeenCalled();
+      expect(startUnassignedThread).not.toHaveBeenCalled();
       expect(startThread).toHaveBeenCalledExactlyOnceWith(currentProjectRef);
     }
   });

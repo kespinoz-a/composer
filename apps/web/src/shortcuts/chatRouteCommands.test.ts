@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as commandPalette from "../commandPaletteBus";
 import * as newThread from "../hooks/useHandleNewThread";
+import * as scratchProject from "../hooks/useScratchProject";
 import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
 import * as threadActions from "../lib/chatThreadActions";
@@ -34,17 +35,18 @@ function project(id: string): Project {
 
 describe("new thread commands", () => {
   it.each([
-    { mode: "normal", count: 2, command: "chat.new", picker: true },
-    { mode: "boring", count: 1, command: "chat.new", picker: false },
-    { mode: "boring", count: 2, command: "chat.newLocal", picker: false },
-  ] as const)("$mode sidebar, $count projects, $command: picker=$picker", (scenario) => {
+    { mode: "normal", viewing: false, command: "chat.new", unassigned: true },
+    { mode: "normal", viewing: true, command: "chat.new", unassigned: false },
+    { mode: "boring", viewing: false, command: "chat.new", unassigned: true },
+    { mode: "boring", viewing: false, command: "chat.newLocal", unassigned: false },
+  ] as const)("$mode sidebar, viewing=$viewing, $command: unassigned=$unassigned", (scenario) => {
     using _settings = vi.spyOn(settings, "getClientSettings").mockReturnValue({
       ...DEFAULT_CLIENT_SETTINGS,
       boringSidebarEnabled: scenario.mode === "boring",
     });
     using _projects = vi
       .spyOn(entities, "readProjects")
-      .mockReturnValue([project("active"), project("idle")].slice(0, scenario.count));
+      .mockReturnValue([project("active"), project("idle")]);
     using _ready = vi
       .spyOn(projectsState, "defaultProjectFallbackReadyAtom")
       .mockReturnValue(Atom.make(true));
@@ -52,7 +54,12 @@ describe("new thread commands", () => {
     using openPicker = vi.spyOn(commandPalette, "openCommandPalette").mockImplementation(() => {});
     using startLocal = vi.spyOn(threadActions, "startNewThreadFromContext").mockResolvedValue(true);
     using register = vi.spyOn(dispatcher, "registerCommands").mockReturnValue(() => {});
-    const router = { state: { matches: [] } } as unknown as AnyRouter;
+    const startUnassignedThread = vi.fn(() => true);
+    using _scratch = vi
+      .spyOn(scratchProject, "createLiveScratchProjectActions")
+      .mockReturnValue({ startUnassignedThread } as never);
+    const matches = scenario.viewing ? [{ params: { draftId: "d1" } }] : [];
+    const router = { state: { matches } } as unknown as AnyRouter;
     using stack = new DisposableStack();
     stack.defer(installChatRouteCommands(router));
     const commands = register.mock.calls[0]![0];
@@ -64,15 +71,16 @@ describe("new thread commands", () => {
     storedProject.mockReturnValue("local:idle");
     commands[scenario.command]!(event);
 
-    if (scenario.picker) {
-      expect(openPicker).toHaveBeenCalledWith({ open: "new-thread-in" });
+    expect(openPicker).not.toHaveBeenCalled();
+    if (scenario.unassigned) {
+      expect(startUnassignedThread).toHaveBeenCalledExactlyOnceWith("local");
       expect(startLocal).not.toHaveBeenCalled();
     } else {
-      expect(openPicker).not.toHaveBeenCalled();
+      expect(startUnassignedThread).not.toHaveBeenCalled();
       expect(startLocal).toHaveBeenCalledOnce();
       expect(startLocal.mock.calls[0]![0].defaultProjectRef).toEqual({
         environmentId: "local",
-        projectId: scenario.count === 1 ? "active" : "idle",
+        projectId: "idle",
       });
     }
   });

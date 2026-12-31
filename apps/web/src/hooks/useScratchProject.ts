@@ -19,7 +19,10 @@ import {
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "~/state/environments";
+import { environmentPresentations } from "~/state/presentation";
+import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { projectEnvironment } from "~/state/projects";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 
 async function reportScratchFailure(error: unknown, title?: string) {
@@ -89,7 +92,40 @@ export function createScratchProjectActions(input: {
     }
   };
 
-  return { scratchWorkspaceRootFor, scratchEnvironmentId, openScratchProject, startScratchThread };
+  /**
+   * New with no project to go by: a draft without one, on the machine used last when it can
+   * hold it. False when no machine can.
+   */
+  const startUnassignedThread = (lastUsedEnvironmentId: EnvironmentId | null): boolean => {
+    const environmentId =
+      lastUsedEnvironmentId !== null && scratchWorkspaceRootFor(lastUsedEnvironmentId) !== null
+        ? lastUsedEnvironmentId
+        : scratchEnvironmentId(null);
+    if (environmentId === null) return false;
+    void startScratchThread(environmentId);
+    return true;
+  };
+
+  return {
+    scratchWorkspaceRootFor,
+    scratchEnvironmentId,
+    openScratchProject,
+    startScratchThread,
+    startUnassignedThread,
+  };
+}
+
+/** Reads everything when called, so event handlers need no subscription. */
+export function createLiveScratchProjectActions(handleNewThread: NewThreadHandler) {
+  return createScratchProjectActions({
+    environments: () =>
+      [...appAtomRegistry.get(environmentPresentations.presentationsAtom)].map(
+        ([environmentId, presentation]) => ({ ...presentation, environmentId }),
+      ),
+    primaryEnvironmentId: () => appAtomRegistry.get(primaryEnvironmentIdAtom),
+    registry: appAtomRegistry,
+    handleNewThread,
+  });
 }
 
 export function useScratchProject() {
