@@ -1497,7 +1497,9 @@ describe("sidebar thread card layout", () => {
               (node) => node.scrollWidth > node.clientWidth,
             ),
         );
-        if (clippedText.length > 0)
+        // Composer's badge keeps the whole key beside a name cut to one line.
+        if (compact) expect(issueKey.scrollWidth, state).toBeLessThanOrEqual(issueKey.clientWidth);
+        else if (clippedText.length > 0)
           expect(grown, `${state}: issue key took a label's room`).toBeLessThan(1.5);
         // And it is clipped only when it got at least the spacers' share of that room.
         if (issueKey.scrollWidth > issueKey.clientWidth) {
