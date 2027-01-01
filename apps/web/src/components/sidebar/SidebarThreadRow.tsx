@@ -1674,8 +1674,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ) ?? "middle";
   // Under Fit, a wrapped title takes a second line only when it needs one. Same height reserves it,
   // and so does the top line, where hover controls narrow the title and would make it rewrap.
-  const titleGrows =
-    titleWraps && (compact || titleLine !== "top") && props.layout.keepLines.length === 0;
+  const titleGrows = titleWraps && titleLine !== "top" && props.layout.keepLines.length === 0;
   const inFolderVariant = variant !== "card" && variant !== "slim";
   // Folder and outline rows sit under a heading and draw the title themselves: the title's line
   // keeps its other items, and every other line joins one line under it.

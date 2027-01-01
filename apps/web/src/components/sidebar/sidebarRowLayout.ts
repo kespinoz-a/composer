@@ -10,7 +10,7 @@ import {
 export * from "@t3tools/client-runtime/thread-row-layout";
 
 const composerLayout = {
-  top: ["title:wrap", "issues"],
+  top: ["title", "issues"],
   middle: [],
   bottom: [],
   hidden: [
