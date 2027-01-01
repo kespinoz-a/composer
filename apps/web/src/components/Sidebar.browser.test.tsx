@@ -1464,7 +1464,9 @@ describe("sidebar thread card layout", () => {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
     if (compact) {
-      await expect.element(screen.getByText("ABCDE-1234")).toBeVisible();
+      await expect
+        .element(screen.getByText(compact ? "1234" : "ABCDE-1234", { exact: true }))
+        .toBeVisible();
       await expect.element(screen.getByRole("link", { name: /PR #4242/ })).not.toBeInTheDocument();
     } else if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
       await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();

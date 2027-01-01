@@ -690,7 +690,7 @@ function ThreadLinkBadge({
   text: string | number;
   /** Issue keys show in full; they are what tells neighbouring issues apart. */
   capText?: boolean | undefined;
-  plain?: boolean | undefined;
+  plain?: boolean | "number" | undefined;
   side?: ThreadLinkBadgeSide | undefined;
   children: ReactNode;
 }) {
@@ -713,7 +713,9 @@ function ThreadLinkBadge({
       <span
         className={cn(
           "contents font-normal text-xs tabular-nums",
-          plain ? "text-sm leading-5 text-inherit" : toneClassName,
+          plain
+            ? cn("leading-5 text-inherit", plain === "number" ? "text-3xs" : "text-sm")
+            : toneClassName,
         )}
       >
         {plain ? null : <Icon aria-hidden className="size-3 shrink-0" />}
@@ -780,7 +782,7 @@ export function ThreadLinkedIssueBadgeControl({
   environmentId: EnvironmentId;
   threadRef: ScopedThreadRef;
   issues: ReadonlyArray<ThreadIssueLink>;
-  plain?: boolean | undefined;
+  plain?: boolean | "number" | undefined;
   /** When false, the badge renders from `issues` without the live state lookup. */
   liveStatus?: boolean | undefined;
   onOpenList: () => void;
@@ -793,6 +795,8 @@ export function ThreadLinkedIssueBadgeControl({
   const issueCount = issues.length;
   const preload =
     plain && issueCount === 1 ? preloadIssueDetailPanel : preloadThreadPullRequestsPanel;
+  const issueKey = firstIssue?.displayKey ?? "";
+  const plainKey = plain === "number" ? issueKey.replace(/^.*-(?=\d+$)/, "") : issueKey;
   const issueState = useSidebarLinkedIssueState(environmentId, liveStatus ? issues : undefined);
   const issueStatus = issueState === null ? null : issueStatePresentation(issueState);
   const issueLabel =
@@ -831,8 +835,8 @@ export function ThreadLinkedIssueBadgeControl({
       text={
         plain
           ? issueCount === 1
-            ? firstIssue.displayKey
-            : `${firstIssue.displayKey} +${issueCount - 1}`
+            ? plainKey
+            : `${plainKey} +${issueCount - 1}`
           : issueCount === 1
             ? firstIssue.displayKey.replace(/^#/, "")
             : `+${issueCount}`

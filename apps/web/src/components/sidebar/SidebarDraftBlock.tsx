@@ -272,7 +272,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 "min-w-0 flex-1 truncate font-normal",
                 props.cardHeight
                   ? "text-xs text-secondary-label"
-                  : "text-xs leading-5 text-sidebar-muted-foreground",
+                  : "text-2xs leading-5 text-sidebar-muted-foreground",
               )}
               dir={
                 !props.cardHeight

@@ -147,10 +147,13 @@ export function ComposerIssueButton({
   issues,
   onActivate,
   className,
+  numberOnly = false,
 }: {
   threadRef: ScopedThreadRef;
   issues: readonly ThreadIssueLink[];
   onActivate: () => void;
+  /** Small, and without the team's prefix. The label and tooltip keep the whole key. */
+  numberOnly?: boolean;
   className?: string;
 }) {
   const offersIssues = useAtomValue(
@@ -172,7 +175,7 @@ export function ComposerIssueButton({
       environmentId={threadRef.environmentId}
       threadRef={threadRef}
       issues={issues}
-      plain
+      plain={numberOnly ? "number" : true}
       liveStatus={false}
       side="right"
       onActivate={onActivate}

@@ -1200,7 +1200,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           className={cn(
             "inline-flex cursor-pointer items-center justify-center rounded-md px-1.5 text-muted-foreground hover:bg-foreground/8 hover:text-foreground",
             fixedActions &&
-              "opacity-0 focus-visible:opacity-100 group-any-hover/sidebar-row:opacity-100",
+              // Out of the flow until it shows, so the name gets its room.
+              "pointer-events-none absolute opacity-0 focus-visible:pointer-events-auto focus-visible:static focus-visible:opacity-100 group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:static group-any-hover/sidebar-row:opacity-100",
           )}
         />
       }
@@ -1301,6 +1302,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className={cn(
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, true),
         variant !== "card" && "-mx-1",
+        compact && "text-2xs",
       )}
     />
   ) : (
@@ -1309,7 +1311,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         "min-w-0 text-start text-sm transition-opacity motion-reduce:transition-none",
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, titleStretches),
         calls ? "font-semibold" : "font-normal",
-        compact && "text-xs leading-5",
+        compact && "text-2xs leading-5",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
           : variant !== "slim"
@@ -1376,7 +1378,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     : thread.issues;
   const issueBadge = !shownIssues?.length ? null : compact ? (
     <ComposerIssueButton
-      className="-my-1 max-w-[60%]"
+      numberOnly
+      className="-my-1 max-w-[60%] px-1 text-sidebar-foreground/45"
       threadRef={threadRef}
       issues={shownIssues}
       onActivate={() => {
@@ -2463,7 +2466,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             <span
               className={cn(
                 "min-w-0 flex-1 truncate",
-                "text-xs leading-5",
+                "text-2xs leading-5",
                 isUnread ? "font-semibold" : "font-normal",
                 isRegeneratingTitle
                   ? "relative text-muted-foreground"
