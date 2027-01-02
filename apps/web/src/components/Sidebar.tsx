@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
+import { pressSettleSound, spreadSettlePress, wakeSettleSound } from "../lib/settleSound";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -2677,12 +2678,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           serverConfigs.has(thread.environmentId)
         );
       };
+      if (action === "settle" && canApply(originKey)) pressSettleSound();
       let targetKey: string | null = null;
       let sweptKeys: string[] = [];
       const sweepTo = (key: string | null) => {
         if (key === null || key === targetKey) return;
         targetKey = key;
         sweptKeys = resolveSidebarSweepKeys(orderedThreadKeysRef.current, originKey, key, canApply);
+        if (sweptKeys.length > 1) spreadSettlePress();
         setActionSweep({ action, keys: new Set(sweptKeys) });
       };
       dragSensorRef.current = new SidebarPointerSensor({
@@ -4501,6 +4504,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               >
                 <ul
                   ref={attachTreeRef}
+                  onPointerOver={wakeSettleSound}
                   // Presentation flattens VoiceOver's list interaction boundary while preserving descendant
                   // controls.
                   role="presentation"

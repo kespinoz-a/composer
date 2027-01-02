@@ -55,7 +55,7 @@ Right-click the sidebar and choose **New folder** to keep agents together. Drag 
 
 ⌘N and **New thread** open the new-chat page at once and never ask for a project first. The page takes the project of the chat you're viewing. With no chat open, or one without a project, no project is selected, and you can pick one on the page.
 
-Settling a thread plays a sound. Pick another, or turn it off, in **Settings → General → Settle sound**. Drop, Home, Bowl and Glass climb in pitch as you settle several in a row.
+Settling a thread plays a sound, which starts as you press the check, before you let go. Pick another, or turn it off, in **Settings → General → Settle sound**. Drop, Home, Bowl and Glass climb in pitch as you settle several in a row.
 
 Choose **Settings → Appearance → Character style → Quarry** for grayscale machined parts, or **Marble** for classical stone that bends, pours and comes apart. Each keeps its own assignments, so switching back restores the previous characters. **Enable legacy shapes** temporarily overrides the style with the original sixteen characters.
 

@@ -44,53 +44,108 @@ const urls: Record<Audible, string> = {
 
 const KEY = "composer:settle-sound";
 const DEFAULT: SettleSound = "stone";
-/** Settling a group calls once per thread in the same instant; it should land as one sound. */
-const SAME_GESTURE_MS = 60;
+/** Settling a group calls once per thread, each close behind the last; it should land as one sound. */
+const SAME_GESTURE_MS = 150;
 /** Pitched sounds climb a pentatonic scale, in semitones, while threads are settled in a run. */
 const CLIMB = [0, 2, 4, 7, 9, 12, 14, 16];
 const RUN_MS = 2500;
 const pitched = new Set<SettleSound>(["drop", "home", "bowl", "glass"]);
 
-// The next play is always loaded ahead: settling re-renders the sidebar, and a load that has to
-// wait behind that lands audibly after the press.
-let next: { sound: Audible; audio: HTMLAudioElement } | undefined;
+/** A settle this soon after a press on the check is that press landing, already heard. */
+const PRESS_MS = 1000;
+/** Chrome closes a sound output after 30 quiet seconds, and opening it again is audible as a lag. */
+const AWAKE_MS = 20_000;
+let context: AudioContext | undefined;
+const buffers = new Map<Audible, AudioBuffer>();
+let awakeUntil = -Infinity;
+let pressedAt = -Infinity;
 let lastPlayedAt = -Infinity;
+let lastSettledAt = -Infinity;
 let run = 0;
 
-function load(sound: SettleSound) {
-  if (sound === "off" || typeof Audio === "undefined") return undefined;
-  if (next?.sound === sound) return next;
-  const audio = new Audio(urls[sound]);
-  audio.preload = "auto";
-  audio.preservesPitch = false;
-  return { sound, audio };
-}
-
 const selected = () => readLocalStorageValue(KEY, DEFAULT, SettleSound);
-next = load(selected());
 
 export function useSettleSound() {
   return useLocalStorage(KEY, DEFAULT, SettleSound);
 }
 
+function start(output: AudioContext, buffer: AudioBuffer, rate = 1) {
+  const source = output.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.value = rate;
+  source.connect(output.destination);
+  source.start();
+  awakeUntil = performance.now() + AWAKE_MS;
+}
+
+async function prepare(output: AudioContext, sound: Audible): Promise<AudioBuffer> {
+  const resumed = output.state === "running" ? undefined : output.resume();
+  let buffer = buffers.get(sound);
+  if (!buffer) {
+    const response = await fetch(urls[sound]);
+    buffer = await output.decodeAudioData(await response.arrayBuffer());
+    buffers.set(sound, buffer);
+  }
+  await resumed;
+  return buffer;
+}
+
 function play(sound: SettleSound, rate: number) {
-  const ready = load(sound);
-  next = undefined;
-  if (!ready) return;
-  ready.audio.playbackRate = rate;
-  void ready.audio.play().catch(() => undefined);
-  next = load(sound);
+  if (sound === "off" || typeof AudioContext === "undefined") return;
+  const output = (context ??= new AudioContext({ latencyHint: "interactive" }));
+  const buffer = buffers.get(sound);
+  if (buffer && output.state === "running") start(output, buffer, rate);
+  else
+    void prepare(output, sound)
+      .then((ready) => start(output, ready, rate))
+      .catch(() => undefined);
+}
+
+/** Called as the pointer crosses the agents, so the output is open before the check is pressed. */
+export function wakeSettleSound(): void {
+  const now = performance.now();
+  if (now < awakeUntil || typeof AudioContext === "undefined") return;
+  // Browsers keep sound shut until the first click or key.
+  if (navigator.userActivation?.hasBeenActive === false) return;
+  awakeUntil = now + AWAKE_MS;
+  const sound = selected();
+  if (sound === "off") return;
+  const output = (context ??= new AudioContext({ latencyHint: "interactive" }));
+  void prepare(output, sound)
+    .then(() => {
+      // Only true zeros count as quiet, so a sound far too faint to hear opens the output.
+      const faint = output.createBuffer(1, 480, output.sampleRate);
+      faint.getChannelData(0).fill(1e-6);
+      start(output, faint);
+    })
+    .catch(() => undefined);
+}
+
+function strike(now: number) {
+  run = now - lastPlayedAt < RUN_MS ? Math.min(run + 1, CLIMB.length - 1) : 0;
+  lastPlayedAt = now;
+  const sound = selected();
+  // Real objects never land twice the same way. A small change in pitch keeps repeats from grating.
+  play(sound, pitched.has(sound) ? 2 ** (CLIMB[run]! / 12) : 0.955 + Math.random() * 0.09);
+}
+
+/** The check makes its sound going down, as a real switch does, not when it is let go. */
+export function pressSettleSound(): void {
+  pressedAt = performance.now();
+  strike(pressedAt);
+}
+
+/** A press that spreads over more agents settles them on release, which then has its own sound. */
+export function spreadSettlePress(): void {
+  pressedAt = -Infinity;
 }
 
 export function playSettleSound(): void {
   const now = performance.now();
-  const elapsed = now - lastPlayedAt;
-  if (elapsed < SAME_GESTURE_MS) return;
-  lastPlayedAt = now;
-  run = elapsed < RUN_MS ? Math.min(run + 1, CLIMB.length - 1) : 0;
-  const sound = selected();
-  // Real objects never land twice the same way. A small change in pitch keeps repeats from grating.
-  play(sound, pitched.has(sound) ? 2 ** (CLIMB[run]! / 12) : 0.955 + Math.random() * 0.09);
+  const sameGesture = now - lastSettledAt < SAME_GESTURE_MS;
+  lastSettledAt = now;
+  if (now - pressedAt < PRESS_MS) pressedAt = -Infinity;
+  else if (!sameGesture) strike(now);
 }
 
 export function previewSettleSound(sound: SettleSound): void {
