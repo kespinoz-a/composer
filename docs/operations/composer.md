@@ -45,7 +45,9 @@ When the right panel fits beside the chat, it and Thread details keep their open
 
 Use ⌘Enter from the composer, conversation or sidebar to send and open the next unsent draft, then the first unread thread when there are no other drafts. With an empty composer the same shortcut advances without sending anything. A new chat shows zero context until the provider reports usage. When there are no unread threads, repeat it to walk through idle agents. Adjust **Settings → Appearance → Agent flash duration** to change how long the destination appears. Set the slider to zero to turn it off.
 
-The shortcuts for more and less effort stop at the highest and lowest levels. To use Control with plus and minus, add `ctrl+=`, `ctrl+shift+=` and `ctrl++` for **Composer: Increase Effort**, and `ctrl+-` and `ctrl+shift+-` for **Composer: Decrease Effort**, in **Settings → Keybindings**. They're saved on the server Composer connects to first, so a new frontend keeps them.
+The shortcuts for more and less effort stop at the highest and lowest levels. To use Control with plus and minus, add `ctrl+=` and `ctrl++` for **Composer: Increase Effort**, and `ctrl+-` for **Composer: Decrease Effort**, in **Settings → Keybindings**. They're saved on the server Composer connects to first, so a new frontend keeps them.
+
+Shift and Control with plus or minus change the model, walking your favorites in the order the model menu lists them and starting over past either end. Star a model in that menu to add it. Favorites that can't be used are skipped.
 
 Each agent takes one line in the sidebar. A name that doesn't fit ends in an ellipsis, and resting the pointer on it shows the whole name.
 

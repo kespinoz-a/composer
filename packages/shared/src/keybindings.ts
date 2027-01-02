@@ -154,6 +154,16 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
     command: "composer.increaseEffort",
     when: "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)",
   },
+  {
+    key: "ctrl+shift+=",
+    command: "composer.nextFavoriteModel",
+    when: "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)",
+  },
+  {
+    key: "ctrl+shift+-",
+    command: "composer.previousFavoriteModel",
+    when: "!terminalFocus && !previewFocus && (!editableFocus || composerFocus)",
+  },
   { key: "mod+shift+a", command: "composer.mode", when: "!terminalFocus" },
   { key: "mod+shift+x", command: "composer.workspace", when: "!terminalFocus" },
   { key: "mod+shift+g", command: "composer.branch", when: "!terminalFocus" },

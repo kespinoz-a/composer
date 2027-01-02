@@ -301,6 +301,10 @@ import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
 import { getComposerPromptInjectionState, getComposerReasoningStep } from "./composerProviderState";
+import { stepFavoriteModel } from "./favoriteModelStep";
+import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
+import { isProviderInstancePickerReady } from "../../providerInstances";
+import { useEnvironmentModelPreferences } from "../../hooks/useSettings";
 import { readPromptUltrathink } from "./TraitsPicker";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import {
@@ -477,6 +481,7 @@ export interface ChatComposerHandle {
   replyToResponse: (response: ResponseContextRecord) => boolean;
   openModelPicker: () => void;
   stepReasoningEffort: (direction: 1 | -1) => void;
+  stepFavoriteModel: (direction: 1 | -1) => void;
   toggleModelPicker: () => void;
   openControl: (command: KeybindingCommand) => void;
   isModelPickerOpen: () => boolean;
@@ -1429,6 +1434,43 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ),
     );
   }
+
+  const { favorites } = useEnvironmentModelPreferences(environmentId);
+  const stepFavoriteModelStable = useStableCallback((direction: 1 | -1) => {
+    if (pendingUserInputs.length > 0 || isEditingQueuedMessage) return;
+    const pickable = providerInstanceEntries.filter(
+      (entry) =>
+        isProviderInstancePickerReady(entry) &&
+        (lockedProvider === null ||
+          (entry.driverKind === lockedProvider &&
+            (!lockedContinuationGroupKey ||
+              entry.continuationGroupKey === lockedContinuationGroupKey))),
+    );
+    const next = stepFavoriteModel({
+      models: pickable.flatMap(({ instanceId }) =>
+        (modelOptionsByInstance.get(instanceId) ?? [])
+          .filter(
+            (model) => !model.isUnavailable && !getModelDisabledReason(instanceId, model.slug),
+          )
+          .map(({ slug }) => ({ instanceId, slug })),
+      ),
+      favorites,
+      instanceOrder: providerInstanceEntries.map((entry) => entry.instanceId),
+      current: {
+        instanceId: selectedInstanceId,
+        slug:
+          resolveModelPickerSelectedModel({
+            driverKind: selectedProvider,
+            model: selectedModel,
+            options: modelOptionsByInstance.get(selectedInstanceId) ?? [],
+          })?.slug ?? selectedModel,
+      },
+      direction,
+    });
+    if (!next) return;
+    handleMultipleModelSelectionsChangeStable(null);
+    onProviderModelSelect(next.instanceId, next.slug, { focusComposer: false });
+  });
 
   const selectedModelForPickerWithCustomFallback = (() => {
     const currentOptions = modelOptionsByInstance.get(selectedInstanceId) ?? [];
@@ -4803,6 +4845,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           });
         }
       },
+      stepFavoriteModel: stepFavoriteModelStable,
       toggleModelPicker: () => {
         if (isComposerModelPickerOpen) {
           setIsComposerModelPickerOpen(false);
